@@ -207,6 +207,15 @@ public static class Capture
             foreach (var r in RigView.All) r.Refresh();
             Shot("rig", a.cam);
             RigView.SetShow(false);
+            RigView.SetShow(true);
+            var rv = RigView.Current;
+            rv.SelectClip(1);
+            Canvas.ForceUpdateCanvases();
+            rv.Seek(0.10f); Canvas.ForceUpdateCanvases(); Priv(ui, "LateUpdate");
+            Shot("tl_a", a.cam);
+            rv.Seek(0.45f); Canvas.ForceUpdateCanvases(); Priv(ui, "LateUpdate");
+            Shot("tl_b", a.cam);
+            RigView.SetShow(false);
             Shot("rig_off", a.cam);
             Debug.Log("RIG done");
             EditorApplication.Exit(0);
