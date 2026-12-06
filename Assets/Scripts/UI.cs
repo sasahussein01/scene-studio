@@ -738,19 +738,29 @@ public class UI : MonoBehaviour
 
     void BuildSmoothSheet()
     {
-        // measured off image-07348aaa.jpg: a light row across the bottom of the viewport
-        var img = RoundPanel(editorPage.transform, new Vector2(-13.5f, -295f), new Vector2(1453f, 130f), new Color(0.949f, 0.949f, 0.949f, 1f), 0);
+        // sampled off image-07348aaa.jpg: pure white row from the rail's right edge to the
+        // screen edge, y916..1080 -> 1542.7 x 109.3 ui at y -305.3
+        var img = RoundPanel(editorPage.transform, new Vector2(28.7f, -305.3f), new Vector2(1542.7f, 109.3f), Color.white, 0);
         smoothSheet = img.gameObject;
         img.transform.SetAsLastSibling();
 
-        smoothSlider = Slider(img.transform, new Vector2(-88f, 46f), new Vector2(1216f, 24f), 0f, 64f, 30f, v =>
+        // slider: fill x157..795, track to x1969, knob 34 ui at the fill edge
+        smoothSlider = Slider(img.transform, new Vector2(-120f, 0f), new Vector2(1208f, 34f), 0f, 64f, 30f, v =>
         {
             if (smoothVal != null) smoothVal.text = Mathf.RoundToInt(v).ToString();
         });
-        Label(img.transform, "30", 40, new Color(0.08f, 0.08f, 0.08f), new Vector2(573f, 44f), new Vector2(120f, 50f));
-        Panel(img.transform, new Vector2(573f, 22f), new Vector2(84f, 2f), new Color(0.78f, 0.78f, 0.78f));
-        Panel(img.transform, new Vector2(704f, 0f), new Vector2(2f, 130f), new Color(0.88f, 0.88f, 0.88f));
-        var chk = Label(img.transform, "\u2713", 44, new Color(0.13f, 0.72f, 0.81f), new Vector2(747f, 0f), new Vector2(90f, 60f));
+        var simgs = smoothSlider.GetComponentsInChildren<Image>();
+        if (simgs.Length >= 3)
+        {
+            simgs[0].color = new Color(0.898f, 0.898f, 0.898f);   // track #E5E5E5
+            simgs[1].color = new Color(0.071f, 0.071f, 0.071f);   // filled part #121212
+            simgs[2].color = new Color(0.137f, 0.137f, 0.137f);   // knob #232323
+            simgs[2].rectTransform.sizeDelta = new Vector2(34f, 34f);
+        }
+        smoothVal = Label(img.transform, "30", 28, new Color(0.071f, 0.071f, 0.071f), new Vector2(565f, 2.6f), new Vector2(120f, 40f));
+        Panel(img.transform, new Vector2(565f, -14f), new Vector2(52f, 2f), new Color(0.071f, 0.071f, 0.071f));
+        Panel(img.transform, new Vector2(704f, 0f), new Vector2(2f, 109f), new Color(0.86f, 0.86f, 0.86f));
+        var chk = Label(img.transform, "\u2713", 44, new Color(0.141f, 0.671f, 0.784f), new Vector2(753f, -3f), new Vector2(90f, 60f));
         chk.raycastTarget = true;
         var cb = chk.gameObject.AddComponent<Button>();
         cb.onClick.AddListener(() => SheetSet(smoothSheet, false));
