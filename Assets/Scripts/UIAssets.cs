@@ -92,6 +92,7 @@ public partial class UI
     InputField sfSearch, sfTokenField;
     GameObject sfTokenPanel;
     Text sfTokenStatus;
+    Button sfShowBtn;
     bool sfFree = true;
     string sfQuery = "";
 
@@ -105,7 +106,7 @@ public partial class UI
         tabMod = Btn(img.transform, "Models", new Vector2(-310f, 317f), new Vector2(190f, 52f), Panel2, () => OpenAssets(1), 22, null, 14);
         tabSf = Btn(img.transform, "Sketchfab", new Vector2(-100f, 317f), new Vector2(190f, 52f), Panel2, () => OpenAssets(2), 22, null, 14);
         assetCacheLabel = Label(img.transform, "", 18, TextDim, new Vector2(470f, 317f), new Vector2(300f, 30f), TextAnchor.MiddleRight);
-        var sfield = RoundPanel(img.transform, new Vector2(300f, 317f), new Vector2(400f, 52f), Panel2, 14);
+        var sfield = RoundPanel(img.transform, new Vector2(285f, 317f), new Vector2(370f, 52f), Panel2, 14);
         sfSearch = sfield.gameObject.AddComponent<InputField>();
         var stx = Rect(sfield.transform, "Text", new Vector2(0f, 0f), new Vector2(370f, 40f)).gameObject.AddComponent<Text>();
         stx.font = font; stx.fontSize = 20; stx.color = Ink; stx.alignment = TextAnchor.MiddleLeft; stx.supportRichText = false;
@@ -135,21 +136,32 @@ public partial class UI
         var tt = Rect(f.transform, "Text", Vector2.zero, new Vector2(830f, 36f)).gameObject.AddComponent<Text>();
         tt.font = font; tt.fontSize = 18; tt.color = Ink; tt.alignment = TextAnchor.MiddleLeft; tt.supportRichText = false;
         sfTokenField.textComponent = tt;
+        sfTokenField.contentType = InputField.ContentType.Password;
+        sfTokenField.onEndEdit.AddListener(v => { Sketchfab.Token = v.Trim(); });
         Btn(pn.transform, "Save and check", new Vector2(430f, -4f), new Vector2(200f, 46f), Blue, () =>
         {
             Sketchfab.Token = sfTokenField.text.Trim();
             if (Application.isPlaying) Net.I.StartCoroutine(CheckSfToken());
         }, 18, null, 10);
+        sfShowBtn = Btn(pn.transform, "Show", new Vector2(300f, -4f), new Vector2(90f, 46f), Panel3, () =>
+        {
+            bool hide = sfTokenField.contentType == InputField.ContentType.Password;
+            sfTokenField.contentType = hide ? InputField.ContentType.Standard : InputField.ContentType.Password;
+            sfTokenField.ForceLabelUpdate();
+            sfShowBtn.GetComponentInChildren<Text>().text = hide ? "Hide" : "Show";
+        }, 16, null, 8);
         sfTokenStatus = Label(pn.transform, "", 17, Ink, new Vector2(-170f, -42f), new Vector2(900f, 24f), TextAnchor.MiddleLeft);
         sfTokenPanel.SetActive(false);
     }
+
+    void ToggleSfTokenForShot() { ToggleSfToken(); }
 
     void ToggleSfToken()
     {
         sfTokenPanel.SetActive(!sfTokenPanel.activeSelf);
         sfTokenPanel.transform.SetAsLastSibling();
         sfTokenField.text = Sketchfab.Token;
-        sfTokenStatus.text = string.IsNullOrEmpty(Sketchfab.Token) ? "No token set. Browsing works without one. Downloading needs one." : "Token saved. Tap Save and check to test it.";
+        sfTokenStatus.text = string.IsNullOrEmpty(Sketchfab.Token) ? "No token set. Browsing works without one. Downloading needs one." : "Token saved on this device and kept across restarts and updates. Tap Save and check to test it.";
     }
 
     IEnumerator CheckSfToken()
