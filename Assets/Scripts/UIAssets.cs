@@ -216,7 +216,9 @@ public partial class UI
         if (thumbSprites.TryGetValue(f, out s)) return s;
         var t = new Texture2D(2, 2, TextureFormat.RGBA32, false);
         if (!t.LoadImage(File.ReadAllBytes(f))) return null;
-        s = Sprite.Create(t, new UnityEngine.Rect(0, 0, t.width, t.height), new Vector2(0.5f, 0.5f));
+        // grab3d images carry the title on the left half; keep only the model on the right
+        var r = kind == 1 ? new UnityEngine.Rect(t.width * 0.5f, 0, t.width * 0.5f, t.height) : new UnityEngine.Rect(0, 0, t.width, t.height);
+        s = Sprite.Create(t, r, new Vector2(0.5f, 0.5f));
         thumbSprites[f] = s;
         return s;
     }
@@ -228,7 +230,11 @@ public partial class UI
         tabTex.GetComponent<Image>().color = assetKind == 0 ? Panel3 : Panel2;
         tabMod.GetComponent<Image>().color = assetKind == 1 ? Panel3 : Panel2;
         assetCacheLabel.text = "Cache " + AssetCache.Size(AssetCache.Bytes());
-        int per = 12;
+        float ch = ((RectTransform)canvas.transform).rect.height;
+        int rows = Mathf.Clamp(Mathf.FloorToInt((ch - 150f) / 285f), 1, 3);
+        int cols = 6;
+        float gy0 = (rows - 1) * 150f;
+        int per = cols * rows;
         int maxPage = Mathf.Max(0, (assetItems.Count - 1) / per);
         assetPageIdx = Mathf.Clamp(assetPageIdx, 0, maxPage);
         if (assetItems.Count == 0) { Label(assetGrid, assetKind == 0 ? "Loading textures from Poly Haven..." : "Loading models from grab3d...", 22, TextDim, Vector2.zero, new Vector2(800f, 40f)); return; }
@@ -238,8 +244,8 @@ public partial class UI
             if (idx >= assetItems.Count) break;
             var a = assetItems[idx];
             int kind = assetKind;
-            float x = -625f + (i % 6) * 250f;
-            float y = 150f - (i / 6) * 300f;
+            float x = -625f + (i % cols) * 250f;
+            float y = gy0 - (i / cols) * 300f;
             var card = RoundPanel(assetGrid, new Vector2(x, y), new Vector2(232f, 280f), Panel2, 14);
             var th = Rect(card.transform, "Thumb", new Vector2(0f, 52f), new Vector2(208f, 160f));
             var ti = th.gameObject.AddComponent<Image>();
@@ -253,7 +259,8 @@ public partial class UI
             bool have = File.Exists(AssetCache.File_(kind, a.id));
             Label(card.transform, a.name, 18, Ink, new Vector2(0f, -66f), new Vector2(216f, 26f));
             if (a.size == 0 && kind == 0 && Application.isPlaying) Net.I.StartCoroutine(LoadTexInfo(a));
-            Label(card.transform, a.size > 0 ? AssetCache.Size(a.size) : "...", 16, TextDim, new Vector2(0f, -92f), new Vector2(216f, 22f));
+            if (a.size > 0) Label(card.transform, AssetCache.Size(a.size), 17, new Color(0.78f, 0.78f, 0.78f, 1f), new Vector2(0f, -92f), new Vector2(216f, 22f));
+            else RoundPanel(card.transform, new Vector2(0f, -92f), new Vector2(70f, 10f), Panel3, 5);
             if (have)
             {
                 var badge = RoundPanel(card.transform, new Vector2(0f, -122f), new Vector2(196f, 36f), new Color(0.16f, 0.42f, 0.22f, 1f), 10);
