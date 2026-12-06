@@ -12,7 +12,7 @@ public class UI : MonoBehaviour
 
     Canvas canvas;
     Font font;
-    GameObject startPage, editorPage, matSheet, fileSheet, sketchPage, meshSheet, shapeSheet, listSheet;
+    GameObject startPage, editorPage, matSheet, fileSheet, sketchPage, meshSheet, shapeSheet, listSheet, smoothSheet;
     Text toastText, selText, projectLabel, pillLabel, segVal, smoothVal;
     RectTransform pill;
     float toastT;
@@ -23,6 +23,7 @@ public class UI : MonoBehaviour
     Slider metalSlider, alphaSlider, segSlider;
     Image texSwatch, colorSwatch;
     Button undoBtn, redoBtn;
+    Slider smoothSlider;
     InputField searchField;
     PreviewRig rig;
     List<Image> railIcons;
@@ -65,6 +66,7 @@ public class UI : MonoBehaviour
         BuildStart();
         BuildEditor();
         BuildMaterialSheet();
+        BuildSmoothSheet();
         BuildMeshSheet();
         BuildShapeSheet();
         BuildListSheet();
@@ -655,15 +657,7 @@ public class UI : MonoBehaviour
             case "Scale": app.SetMode(app.mode == 3 ? 0 : 3); break;
             case "Smoothing":
                 if (app.selected == null) { Toast("Select an object first"); return; }
-                {
-                    float g = app.selected.mat.GetFloat("_Glossiness");
-                    g = g >= 0.9f ? 0.1f : g + 0.2f;
-                    PushUndo();
-                    app.selected.mat.SetFloat("_Glossiness", g);
-                    if (smoothVal != null) smoothVal.text = Mathf.RoundToInt(g * 100f).ToString();
-                    Toast("Smoothing " + Mathf.RoundToInt(g * 100f));
-                    RefreshUndo();
-                }
+                if (smoothSheet != null) SheetSet(smoothSheet, !smoothSheet.activeSelf);
                 break;
             case "Material":
                 if (app.selected == null) { Toast("Select an object first"); return; }
@@ -740,6 +734,27 @@ public class UI : MonoBehaviour
         SheetSet(shapeSheet, true);
         if (searchField != null) searchField.text = "";
         FilterShapes("");
+    }
+
+    void BuildSmoothSheet()
+    {
+        // measured off image-07348aaa.jpg: a light row across the bottom of the viewport
+        var img = RoundPanel(editorPage.transform, new Vector2(-13.5f, -295f), new Vector2(1453f, 130f), new Color(0.949f, 0.949f, 0.949f, 1f), 0);
+        smoothSheet = img.gameObject;
+        img.transform.SetAsLastSibling();
+
+        smoothSlider = Slider(img.transform, new Vector2(-88f, 46f), new Vector2(1216f, 24f), 0f, 64f, 30f, v =>
+        {
+            if (smoothVal != null) smoothVal.text = Mathf.RoundToInt(v).ToString();
+        });
+        Label(img.transform, "30", 40, new Color(0.08f, 0.08f, 0.08f), new Vector2(573f, 44f), new Vector2(120f, 50f));
+        Panel(img.transform, new Vector2(573f, 22f), new Vector2(84f, 2f), new Color(0.78f, 0.78f, 0.78f));
+        Panel(img.transform, new Vector2(704f, 0f), new Vector2(2f, 130f), new Color(0.88f, 0.88f, 0.88f));
+        var chk = Label(img.transform, "\u2713", 44, new Color(0.13f, 0.72f, 0.81f), new Vector2(747f, 0f), new Vector2(90f, 60f));
+        chk.raycastTarget = true;
+        var cb = chk.gameObject.AddComponent<Button>();
+        cb.onClick.AddListener(() => SheetSet(smoothSheet, false));
+        smoothSheet.SetActive(false);
     }
 
     void BuildShapeSheet()
