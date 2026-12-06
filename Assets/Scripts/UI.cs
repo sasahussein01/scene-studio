@@ -110,9 +110,37 @@ public partial class UI : MonoBehaviour
     readonly Dictionary<GameObject, float> sheetBase = new Dictionary<GameObject, float>();
 
     // Sheets slide up from below the bar instead of appearing.
+    // While any sheet is open the rig overlay, the timeline and the bone tag are hidden and the
+    // sheet is the topmost sibling, so nothing from the rigging UI can draw over a sheet.
+    readonly List<GameObject> openSheets = new List<GameObject>();
+    bool rigWasOn;
+
+    void SheetOverlays(bool on)
+    {
+        if (on)
+        {
+            rigWasOn = RigView.Show;
+            if (RigView.Show) RigView.SetShow(false);
+            ShowTimeline(null, false);
+            if (boneTag != null) boneTag.SetActive(false);
+        }
+        else if (rigWasOn && RigView.All.Count > 0)
+        {
+            RigView.SetShow(true);
+            ShowTimeline(RigView.Current, true);
+        }
+    }
+
     public void SheetSet(GameObject go, bool show)
     {
         if (go == null) return;
+        if (show)
+        {
+            if (!openSheets.Contains(go)) openSheets.Add(go);
+            if (openSheets.Count == 1) SheetOverlays(true);
+            go.transform.SetAsLastSibling();
+        }
+        else if (openSheets.Remove(go) && openSheets.Count == 0) SheetOverlays(false);
         var rt = go.GetComponent<RectTransform>();
         float baseY;
         if (!sheetBase.TryGetValue(go, out baseY)) { baseY = rt.anchoredPosition.y; sheetBase[go] = baseY; }
