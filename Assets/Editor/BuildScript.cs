@@ -15,7 +15,7 @@ public class BuildScript
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.mostafa.scenestudio");
         PlayerSettings.productName = "Scene Studio";
         PlayerSettings.companyName = "Mostafa";
-        PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
+        PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
         PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
         PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24;
