@@ -12,19 +12,27 @@ public class UI : MonoBehaviour
 
     Canvas canvas;
     Font font;
-    GameObject startPage, editorPage, matSheet, fileSheet, sketchPage;
+    GameObject startPage, editorPage, matSheet, fileSheet, sketchPage, meshSheet;
     Text toastText, selText, projectLabel;
     float toastT;
     readonly List<Button> toolButtons = new List<Button>();
+    readonly List<Text> toolLabels = new List<Text>();
     Node matTarget;
     Slider metalSlider, alphaSlider;
     Image texSwatch;
+    Button undoBtn, redoBtn;
+    readonly List<ProjectData> undoStack = new List<ProjectData>();
+    readonly List<ProjectData> redoStack = new List<ProjectData>();
 
-    static readonly Color Bg = new Color(0.07f, 0.08f, 0.09f, 1f);
-    static readonly Color Panel2 = new Color(0.13f, 0.14f, 0.16f, 1f);
-    static readonly Color Panel3 = new Color(0.18f, 0.19f, 0.22f, 1f);
-    static readonly Color Accent = new Color(0.29f, 0.62f, 1f, 1f);
-    static readonly Color TextDim = new Color(0.62f, 0.65f, 0.7f, 1f);
+    // Flat dark chrome, one warm accent. No gradients, no glass.
+    static readonly Color Bg = new Color(0.106f, 0.106f, 0.106f, 1f);       // #1b1b1b
+    static readonly Color Panel2 = new Color(0.173f, 0.173f, 0.173f, 1f);    // #2c2c2c
+    static readonly Color Panel3 = new Color(0.184f, 0.184f, 0.184f, 1f);    // #2f2f2f
+    static readonly Color Accent = new Color(0.851f, 0.627f, 0.357f, 1f);    // #d9a05b warm tan
+    static readonly Color Blue = new Color(0.29f, 0.639f, 0.878f, 1f);       // #4aa3e0 start page action only
+    static readonly Color Ink = new Color(0.91f, 0.91f, 0.91f, 1f);          // #e8e8e8
+    static readonly Color TextDim = new Color(0.60f, 0.60f, 0.60f, 1f);
+    static readonly Color Dim = new Color(0.45f, 0.45f, 0.45f, 1f);
 
     void Awake()
     {
@@ -36,7 +44,7 @@ public class UI : MonoBehaviour
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         var sc = cgo.AddComponent<CanvasScaler>();
         sc.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-        sc.referenceResolution = new Vector2(1080f, 1920f);
+        sc.referenceResolution = new Vector2(1600f, 720f);
         sc.matchWidthOrHeight = 0.5f;
         cgo.AddComponent<GraphicRaycaster>();
         if (FindFirstObjectByType<EventSystem>() == null)
@@ -48,6 +56,7 @@ public class UI : MonoBehaviour
         BuildStart();
         BuildEditor();
         BuildMaterialSheet();
+        BuildMeshSheet();
         BuildFileSheet();
         ShowStart();
     }
@@ -57,7 +66,7 @@ public class UI : MonoBehaviour
         if (toastT > 0f)
         {
             toastT -= Time.deltaTime;
-            if (toastText != null) toastText.color = new Color(1f, 1f, 1f, Mathf.Clamp01(toastT));
+            if (toastText != null) toastText.color = new Color(Ink.r, Ink.g, Ink.b, Mathf.Clamp01(toastT));
         }
     }
 
@@ -95,28 +104,52 @@ public class UI : MonoBehaviour
         return t;
     }
 
-    Button Btn(Transform parent, string label, Vector2 pos, Vector2 size, Color bg, Action onClick, int fontSize = 34, Sprite icon = null)
+    Button Btn(Transform parent, string label, Vector2 pos, Vector2 size, Color bg, Action onClick, int fontSize = 24, Sprite icon = null)
     {
         var img = Panel(parent, pos, size, bg);
         var b = img.gameObject.AddComponent<Button>();
         b.targetGraphic = img;
         var cb = b.colors;
-        cb.highlightedColor = new Color(1.15f, 1.15f, 1.15f, 1f);
-        cb.pressedColor = new Color(0.8f, 0.8f, 0.8f, 1f);
+        cb.highlightedColor = new Color(1.12f, 1.12f, 1.12f, 1f);
+        cb.pressedColor = new Color(0.85f, 0.85f, 0.85f, 1f);
+        cb.disabledColor = new Color(0.6f, 0.6f, 0.6f, 0.5f);
         b.colors = cb;
         if (icon != null)
         {
-            var ir = Rect(img.transform, "Icon", Vector2.zero, new Vector2(size.y * 0.52f, size.y * 0.52f));
+            float side = size.y * 0.46f;
+            var ir = Rect(img.transform, "Icon", new Vector2(0f, label != null && label.Length > 0 ? size.y * 0.14f : 0f), new Vector2(side, side));
             var ii = ir.gameObject.AddComponent<Image>();
             ii.sprite = icon;
-            ii.color = Color.white;
+            ii.color = Ink;
             ii.raycastTarget = false;
         }
-        if (!string.IsNullOrEmpty(label)) Label(img.transform, label, fontSize, Color.white, new Vector2(0f, icon != null ? -size.y * 0.3f : 0f), size * 0.95f);
+        if (!string.IsNullOrEmpty(label)) Label(img.transform, label, fontSize, Ink, new Vector2(0f, icon != null ? -size.y * 0.3f : 0f), size * 0.95f);
         b.onClick.AddListener(() => onClick());
         return b;
     }
 
+    // A square rail / chrome button with a thin rounded border.
+    Button Square(Transform parent, Vector2 pos, float side, Sprite icon, Action onClick, bool active = false)
+    {
+        var img = Panel(parent, pos, new Vector2(side, side), active ? Panel3 : new Color(0.14f, 0.14f, 0.14f, 0.92f));
+        var outline = img.gameObject.AddComponent<Outline>();
+        outline.effectColor = active ? Accent : new Color(1f, 1f, 1f, 0.14f);
+        outline.effectDistance = new Vector2(1.5f, 1.5f);
+        var b = img.gameObject.AddComponent<Button>();
+        b.targetGraphic = img;
+        if (icon != null)
+        {
+            var ir = Rect(img.transform, "Icon", Vector2.zero, new Vector2(side * 0.5f, side * 0.5f));
+            var ii = ir.gameObject.AddComponent<Image>();
+            ii.sprite = icon;
+            ii.color = active ? Accent : Ink;
+            ii.raycastTarget = false;
+        }
+        if (onClick != null) b.onClick.AddListener(() => onClick());
+        return b;
+    }
+
+    // ---------- start page ----------
     void BuildStart()
     {
         startPage = new GameObject("StartPage", typeof(RectTransform));
@@ -127,69 +160,86 @@ public class UI : MonoBehaviour
         var bg = startPage.AddComponent<Image>();
         bg.color = Bg;
 
-        Label(startPage.transform, "SCENE STUDIO", 64, Color.white, new Vector2(0f, 830f), new Vector2(900f, 90f));
-        Label(startPage.transform, "3D editor for Android", 28, TextDim, new Vector2(0f, 770f), new Vector2(900f, 50f));
+        Label(startPage.transform, "SCENE STUDIO", 54, Ink, new Vector2(-440f, 260f), new Vector2(700f, 70f), TextAnchor.MiddleLeft);
+        Label(startPage.transform, "3D editor for Android", 22, TextDim, new Vector2(-440f, 212f), new Vector2(700f, 40f), TextAnchor.MiddleLeft);
 
-        Btn(startPage.transform, "New Project", new Vector2(0f, 620f), new Vector2(900f, 150f), Accent, () => NewProject(null), 44);
+        var np = Panel(startPage.transform, new Vector2(-400f, 100f), new Vector2(560f, 96f), Blue);
+        np.gameObject.AddComponent<Button>().onClick.AddListener(() => NewProject(null));
+        var plus = Rect(np.transform, "Icon", new Vector2(-230f, 0f), new Vector2(34f, 34f));
+        var pi = plus.gameObject.AddComponent<Image>();
+        pi.sprite = IconGen.Get("plus"); pi.color = Color.white; pi.raycastTarget = false;
+        Label(np.transform, "New Project", 32, Color.white, new Vector2(20f, 0f), new Vector2(420f, 50f));
+        var badge = Panel(np.transform, new Vector2(-248f, 44f), new Vector2(58f, 26f), Accent);
+        Label(badge.transform, "PRO", 15, new Color(0.12f, 0.10f, 0.08f), Vector2.zero, new Vector2(58f, 26f));
 
-        Label(startPage.transform, "PROJECTS", 30, TextDim, new Vector2(0f, 490f), new Vector2(900f, 50f), TextAnchor.MiddleLeft);
-
-        var listRoot = Rect(startPage.transform, "Projects", new Vector2(0f, 30f), new Vector2(920f, 830f));
+        Label(startPage.transform, "PROJECTS", 20, TextDim, new Vector2(-440f, 20f), new Vector2(500f, 30f), TextAnchor.MiddleLeft);
+        var listRoot = Rect(startPage.transform, "Projects", new Vector2(-400f, -150f), new Vector2(600f, 290f));
         var sr = listRoot.gameObject.AddComponent<ScrollRect>();
-        var content = Rect(listRoot, "Content", Vector2.zero, new Vector2(920f, 830f));
+        var content = Rect(listRoot, "Content", Vector2.zero, new Vector2(600f, 290f));
         content.anchorMin = new Vector2(0f, 1f); content.anchorMax = new Vector2(1f, 1f); content.pivot = new Vector2(0.5f, 1f);
         content.anchoredPosition = Vector2.zero;
-        sr.content = content;
-        sr.horizontal = false;
-        sr.vertical = true;
-        sr.viewport = listRoot;
+        sr.content = content; sr.horizontal = false; sr.vertical = true; sr.viewport = listRoot;
         listRoot.gameObject.AddComponent<RectMask2D>();
         RefreshProjects(content);
 
-        Label(startPage.transform, "RECOMMENDED FOR YOU", 26, TextDim, new Vector2(0f, -450f), new Vector2(900f, 40f), TextAnchor.MiddleLeft);
+        Label(startPage.transform, "RECOMMENDED FOR YOU", 20, TextDim, new Vector2(430f, 190f), new Vector2(600f, 30f), TextAnchor.MiddleLeft);
         string[] kinds = { "cube", "sphere", "cylinder", "plane", "pyramid", "torus" };
         for (int i = 0; i < kinds.Length; i++)
         {
-            float x = -375f + i * 150f;
+            int col = i % 3, row = i / 3;
+            float x = 290f + col * 150f;
+            float y = 90f - row * 160f;
             var k = kinds[i];
-            Btn(startPage.transform, k, new Vector2(x, -560f), new Vector2(130f, 130f), Panel2, () => NewProject(k), 22, IconGen.Get(k));
+            var tile = Panel(startPage.transform, new Vector2(x, y), new Vector2(110f, 110f), Panel2);
+            var t = tile.gameObject.AddComponent<Button>();
+            t.onClick.AddListener(() => NewProject(k));
+            var ic = Rect(tile.transform, "Icon", new Vector2(0f, 8f), new Vector2(54f, 54f));
+            var ii = ic.gameObject.AddComponent<Image>();
+            ii.sprite = IconGen.Get(k); ii.color = Ink; ii.raycastTarget = false;
+            Label(tile.transform, k, 15, TextDim, new Vector2(0f, -36f), new Vector2(100f, 22f));
         }
 
-        Btn(startPage.transform, "Sketchfab", new Vector2(-260f, -760f), new Vector2(400f, 110f), Panel3, ShowSketch, 32);
-        Btn(startPage.transform, "Settings", new Vector2(260f, -760f), new Vector2(400f, 110f), Panel3, ShowSettings, 32);
-        toastText = Label(canvas.transform, "", 30, new Color(1f, 1f, 1f, 0f), new Vector2(0f, -880f), new Vector2(900f, 60f));
+        Btn(startPage.transform, "Sketchfab", new Vector2(-330f, -330f), new Vector2(200f, 52f), Panel2, ShowSketch, 22);
+        Btn(startPage.transform, "Import GLB", new Vector2(-110f, -330f), new Vector2(200f, 52f), Panel2, () => { NewProject(null); OpenFileSheet("glb"); }, 22);
+
+        Square(startPage.transform, new Vector2(700f, 280f), 52f, IconGen.Get("gear"), ShowSettings);
+        Square(startPage.transform, new Vector2(744f, 120f), 44f, IconGen.Get("chevron"), null);
+        Square(startPage.transform, new Vector2(744f, 60f), 44f, IconGen.Get("square"), null);
+        Square(startPage.transform, new Vector2(744f, 0f), 44f, IconGen.Get("menu"), null);
+
+        toastText = Label(canvas.transform, "", 22, new Color(Ink.r, Ink.g, Ink.b, 0f), new Vector2(0f, 300f), new Vector2(900f, 40f));
     }
 
     void RefreshProjects(RectTransform content)
     {
         for (int i = content.childCount - 1; i >= 0; i--) Destroy(content.GetChild(i).gameObject);
         var list = Io.List();
-        float y = -10f;
+        float y = -8f;
         if (list.Count == 0)
         {
-            Label(content, "No projects yet. Tap New Project.", 28, TextDim, new Vector2(0f, y - 40f), new Vector2(900f, 60f));
-            content.sizeDelta = new Vector2(920f, 200f);
+            Label(content, "No projects yet", 22, TextDim, new Vector2(0f, y - 30f), new Vector2(560f, 40f));
+            content.sizeDelta = new Vector2(600f, 100f);
             return;
         }
         foreach (var p in list)
         {
-            var row = Panel(content, new Vector2(0f, y - 70f), new Vector2(900f, 140f), Panel2);
+            var row = Panel(content, new Vector2(0f, y - 45f), new Vector2(580f, 90f), Panel2);
             row.rectTransform.anchorMin = new Vector2(0.5f, 1f);
             row.rectTransform.anchorMax = new Vector2(0.5f, 1f);
-            var th = Rect(row.transform, "Thumb", new Vector2(-380f, 0f), new Vector2(120f, 120f));
+            var th = Rect(row.transform, "Thumb", new Vector2(-235f, 0f), new Vector2(74f, 74f));
             var ti = th.gameObject.AddComponent<Image>();
             var tex = Io.Thumb(p.id);
             if (tex != null) ti.sprite = Sprite.Create(tex, new UnityEngine.Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f));
             else ti.color = Panel3;
-            Label(row.transform, p.name, 34, Color.white, new Vector2(-180f, 28f), new Vector2(380f, 46f), TextAnchor.MiddleLeft);
-            Label(row.transform, p.date + "   " + p.nodes + " objects   " + (p.size / 1024) + " KB", 24, TextDim, new Vector2(-180f, -22f), new Vector2(420f, 40f), TextAnchor.MiddleLeft);
+            Label(row.transform, p.name, 22, Ink, new Vector2(-90f, 16f), new Vector2(300f, 30f), TextAnchor.MiddleLeft);
+            Label(row.transform, p.date + "   " + p.nodes + " objects   " + (p.size / 1024) + " KB", 16, TextDim, new Vector2(-90f, -18f), new Vector2(320f, 24f), TextAnchor.MiddleLeft);
             var b = row.gameObject.AddComponent<Button>();
             b.targetGraphic = row;
             var id = p.id;
             b.onClick.AddListener(() => OpenProject(id));
-            y -= 155f;
+            y -= 100f;
         }
-        content.sizeDelta = new Vector2(920f, Mathf.Max(830f, -y + 20f));
+        content.sizeDelta = new Vector2(600f, Mathf.Max(290f, -y + 10f));
     }
 
     void ShowStart()
@@ -198,6 +248,7 @@ public class UI : MonoBehaviour
         startPage.SetActive(true);
         editorPage.SetActive(false);
         matSheet.SetActive(false);
+        meshSheet.SetActive(false);
         fileSheet.SetActive(false);
         if (sketchPage != null) sketchPage.SetActive(false);
         if (App.I != null) App.I.Clear();
@@ -207,14 +258,18 @@ public class UI : MonoBehaviour
 
     void NewProject(string kind)
     {
-        App.I.projectName = "Untitled " + DateTime.Now.ToString("d MMM HH:mm");
+        App.I.projectName = "Project " + DateTime.Now.ToString("d MMM HH:mm");
         App.I.projectId = Io.NewId();
         Editing = true;
         startPage.SetActive(false);
         editorPage.SetActive(true);
         App.I.Clear();
+        App.I.ApplyViewport();
+        undoStack.Clear();
+        redoStack.Clear();
         if (kind != null) App.I.Add(kind, new Vector3(0f, 0.6f, 0f));
         projectLabel.text = App.I.projectName;
+        RefreshUndo();
         Toast("New project");
     }
 
@@ -227,10 +282,15 @@ public class UI : MonoBehaviour
         Editing = true;
         startPage.SetActive(false);
         editorPage.SetActive(true);
+        App.I.ApplyViewport();
+        undoStack.Clear();
+        redoStack.Clear();
         projectLabel.text = d.name;
+        RefreshUndo();
         Toast("Opened " + d.name);
     }
 
+    // ---------- editor ----------
     void BuildEditor()
     {
         editorPage = new GameObject("Editor", typeof(RectTransform));
@@ -238,47 +298,64 @@ public class UI : MonoBehaviour
         var rt = (RectTransform)editorPage.transform;
         rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one;
         rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
+        var leftStrip = Panel(editorPage.transform, Vector2.zero, new Vector2(122f, 720f), Bg);
+        leftStrip.rectTransform.anchorMin = new Vector2(0f, 0.5f);
+        leftStrip.rectTransform.anchorMax = new Vector2(0f, 0.5f);
+        leftStrip.rectTransform.anchoredPosition = new Vector2(61f, 0f);
+        leftStrip.raycastTarget = false;
+        var bottomStrip = Panel(editorPage.transform, Vector2.zero, new Vector2(1600f, 122f), Bg);
+        bottomStrip.rectTransform.anchorMin = new Vector2(0.5f, 0f);
+        bottomStrip.rectTransform.anchorMax = new Vector2(0.5f, 0f);
+        bottomStrip.rectTransform.anchoredPosition = new Vector2(0f, 61f);
+        bottomStrip.raycastTarget = false;
 
-        var top = Panel(editorPage.transform, new Vector2(0f, 880f), new Vector2(1080f, 130f), new Color(0.10f, 0.11f, 0.13f, 0.98f));
-        top.rectTransform.anchorMin = new Vector2(0.5f, 1f);
-        top.rectTransform.anchorMax = new Vector2(0.5f, 1f);
-        Btn(top.transform, "<", new Vector2(-480f, 0f), new Vector2(90f, 90f), Panel3, ShowStart, 40);
-        projectLabel = Label(top.transform, "Untitled", 30, Color.white, new Vector2(-120f, 0f), new Vector2(560f, 70f), TextAnchor.MiddleLeft);
-        Btn(top.transform, "Save", new Vector2(210f, 0f), new Vector2(150f, 90f), Panel3, SaveProject, 28);
-        Btn(top.transform, "GLB", new Vector2(370f, 0f), new Vector2(150f, 90f), Accent, () => ExportGlb(), 28);
-        Btn(top.transform, "Import", new Vector2(500f, 0f), new Vector2(90f, 90f), Panel3, () => OpenFileSheet("glb"), 18);
+        projectLabel = Label(editorPage.transform, "Untitled", 18, TextDim, new Vector2(0f, 316f), new Vector2(700f, 28f));
 
-        var rail = Panel(editorPage.transform, new Vector2(-480f, 240f), new Vector2(120f, 700f), new Color(0.10f, 0.11f, 0.13f, 0.96f));
+        Square(editorPage.transform, new Vector2(-746f, 300f), 52f, IconGen.Get("home"), ShowStart);
+        Square(editorPage.transform, new Vector2(624f, 300f), 52f, IconGen.Get("refresh"), () => { App.I.FitToNodes(); Toast("View reset"); });
+        Square(editorPage.transform, new Vector2(686f, 300f), 52f, IconGen.Get("export"), ExportGlb);
+        Square(editorPage.transform, new Vector2(748f, 0f), 52f, IconGen.Get("menu"), ToggleMeshSheet);
+
+        // left rail: primitives, then the mesh tool drawer behind the last button
         string[] kinds = { "cube", "sphere", "cylinder", "plane", "pyramid", "torus" };
         for (int i = 0; i < kinds.Length; i++)
         {
             var k = kinds[i];
-            Btn(rail.transform, "", new Vector2(0f, 260f - i * 105f), new Vector2(96f, 96f), Panel2, () => App.I.Add(k), 20, IconGen.Get(k));
+            float y = 200f - i * 62f;
+            Square(editorPage.transform, new Vector2(-746f, y), 54f, IconGen.Get(k), () => { PushUndo(); App.I.Add(k); RefreshUndo(); });
         }
+        Square(editorPage.transform, new Vector2(-746f, 200f - kinds.Length * 62f), 54f, IconGen.Get("grid"), ToggleMeshSheet);
 
-        selText = Label(editorPage.transform, "", 24, TextDim, new Vector2(0f, -430f), new Vector2(700f, 40f));
+        selText = Label(editorPage.transform, "", 18, TextDim, new Vector2(0f, -258f), new Vector2(700f, 26f));
 
-        var bar = Panel(editorPage.transform, new Vector2(0f, -790f), new Vector2(1080f, 150f), new Color(0.10f, 0.11f, 0.13f, 0.98f));
+        // undo / redo over the viewport, bottom-left
+        undoBtn = Square(editorPage.transform, new Vector2(-706f, -238f), 44f, IconGen.Get("undo"), Undo);
+        redoBtn = Square(editorPage.transform, new Vector2(-654f, -238f), 44f, IconGen.Get("redo"), Redo);
+
+        var bar = Panel(editorPage.transform, Vector2.zero, new Vector2(1600f, 108f), Panel2);
         bar.rectTransform.anchorMin = new Vector2(0.5f, 0f);
         bar.rectTransform.anchorMax = new Vector2(0.5f, 0f);
-        var vp = Rect(bar.transform, "Viewport", Vector2.zero, new Vector2(1060f, 140f));
-        var sr = vp.gameObject.AddComponent<ScrollRect>();
-        var content = Rect(vp, "Content", Vector2.zero, new Vector2(1060f, 140f));
-        content.anchorMin = new Vector2(0f, 0f); content.anchorMax = new Vector2(0f, 1f);
-        content.pivot = new Vector2(0f, 0.5f);
-        sr.content = content;
-        sr.horizontal = true;
-        sr.vertical = false;
-        sr.viewport = vp;
+        bar.rectTransform.anchoredPosition = new Vector2(0f, 54f);
+        Square(bar.transform, new Vector2(-762f, 0f), 46f, IconGen.Get("chevron_back"), ShowStart);
 
         string[] tools = { "Move", "Rotate", "Scale", "Material", "Copy", "Hide", "Delete", "Group", "Export" };
+        string[] icons = { "move", "rotate", "scale", "material", "copy", "hide", "delete", "group", "export" };
         for (int i = 0; i < tools.Length; i++)
         {
             var name = tools[i];
-            var b = Btn(content, name, new Vector2(70f + i * 145f, 0f), new Vector2(135f, 120f), Panel2, () => Tool(name), 26);
+            var img = Panel(bar.transform, new Vector2(-650f + i * 142f, 0f), new Vector2(120f, 92f), new Color(0f, 0f, 0f, 0f));
+            var b = img.gameObject.AddComponent<Button>();
+            b.targetGraphic = img;
+            var ir = Rect(img.transform, "Icon", new Vector2(0f, 12f), new Vector2(34f, 34f));
+            var ii = ir.gameObject.AddComponent<Image>();
+            ii.sprite = IconGen.Get(icons[i]); ii.color = Ink; ii.raycastTarget = false;
+            var tl = Label(img.transform, name, 15, TextDim, new Vector2(0f, -26f), new Vector2(110f, 22f));
+            b.onClick.AddListener(() => Tool(name));
             toolButtons.Add(b);
+            toolLabels.Add(tl);
         }
-        content.sizeDelta = new Vector2(tools.Length * 145f + 20f, 140f);
+
+        toastText = Label(editorPage.transform, "", 22, new Color(Ink.r, Ink.g, Ink.b, 0f), new Vector2(0f, 250f), new Vector2(900f, 40f));
     }
 
     public void RefreshSelection()
@@ -287,17 +364,62 @@ public class UI : MonoBehaviour
         var n = App.I.selected;
         selText.text = n == null ? "" : n.kind + "  selected";
         if (matSheet.activeSelf && n != null) BindMaterial(n);
+        RefreshUndo();
     }
 
     public void RefreshToolbar()
     {
         for (int i = 0; i < toolButtons.Count; i++)
         {
-            var img = toolButtons[i].targetGraphic as Image;
-            if (img == null) continue;
             bool on = (i == 0 && App.I.mode == 1) || (i == 1 && App.I.mode == 2) || (i == 2 && App.I.mode == 3);
-            img.color = on ? new Color(0.22f, 0.42f, 0.72f) : Panel2;
+            var iconImg = toolButtons[i].transform.Find("Icon");
+            var ii = iconImg != null ? iconImg.GetComponent<Image>() : null;
+            if (ii != null) ii.color = on ? Accent : Ink;
+            if (i < toolLabels.Count) toolLabels[i].color = on ? Accent : TextDim;
         }
+    }
+
+    void RefreshUndo()
+    {
+        if (undoBtn != null)
+        {
+            var t = undoBtn.transform.Find("Icon");
+            var ii = t != null ? t.GetComponent<Image>() : null;
+            if (ii != null) ii.color = undoStack.Count > 0 ? Ink : Dim;
+        }
+        if (redoBtn != null)
+        {
+            var t = redoBtn.transform.Find("Icon");
+            var ii = t != null ? t.GetComponent<Image>() : null;
+            if (ii != null) ii.color = redoStack.Count > 0 ? Ink : Dim;
+        }
+    }
+
+    void PushUndo()
+    {
+        undoStack.Add(App.I.Snapshot());
+        if (undoStack.Count > 24) undoStack.RemoveAt(0);
+        redoStack.Clear();
+    }
+
+    void Undo()
+    {
+        if (undoStack.Count == 0) { Toast("Nothing to undo"); return; }
+        redoStack.Add(App.I.Snapshot());
+        App.I.Load(undoStack[undoStack.Count - 1]);
+        undoStack.RemoveAt(undoStack.Count - 1);
+        RefreshUndo();
+        Toast("Undo");
+    }
+
+    void Redo()
+    {
+        if (redoStack.Count == 0) { Toast("Nothing to redo"); return; }
+        undoStack.Add(App.I.Snapshot());
+        App.I.Load(redoStack[redoStack.Count - 1]);
+        redoStack.RemoveAt(redoStack.Count - 1);
+        RefreshUndo();
+        Toast("Redo");
     }
 
     void Tool(string name)
@@ -308,6 +430,7 @@ public class UI : MonoBehaviour
             case "Move": app.SetMode(app.mode == 1 ? 0 : 1); break;
             case "Rotate": app.SetMode(app.mode == 2 ? 0 : 2); break;
             case "Scale": app.SetMode(app.mode == 3 ? 0 : 3); break;
+            case "Pivot": app.SetMode(app.mode == 4 ? 0 : 4); break;
             case "Material":
                 if (app.selected == null) { Toast("Select an object first"); return; }
                 matSheet.SetActive(!matSheet.activeSelf);
@@ -315,90 +438,143 @@ public class UI : MonoBehaviour
                 break;
             case "Copy":
                 if (app.selected == null) { Toast("Select an object first"); return; }
-                app.Duplicate(app.selected); Toast("Copied");
+                PushUndo(); app.Duplicate(app.selected); Toast("Copied"); RefreshUndo();
                 break;
             case "Hide":
                 if (app.selected == null) { Toast("Select an object first"); return; }
-                app.ToggleHide(app.selected); Toast("Hidden");
+                PushUndo(); app.ToggleHide(app.selected); Toast("Hidden"); RefreshUndo();
                 break;
             case "Delete":
                 if (app.selected == null) { Toast("Select an object first"); return; }
-                app.Delete(app.selected); Toast("Deleted");
+                PushUndo(); app.Delete(app.selected); Toast("Deleted"); RefreshUndo();
                 break;
-            case "Group": app.GroupSelected(); break;
+            case "Group":
+                PushUndo(); app.GroupSelected(); RefreshUndo();
+                break;
             case "Export": ExportGlb(); break;
         }
+        RefreshToolbar();
     }
 
+    void ToggleMeshSheet()
+    {
+        meshSheet.SetActive(!meshSheet.activeSelf);
+    }
+
+    void BuildMeshSheet()
+    {
+        var img = Panel(editorPage.transform, Vector2.zero, new Vector2(760f, 96f), Panel2);
+        meshSheet = img.gameObject;
+        img.rectTransform.anchorMin = new Vector2(1f, 0.5f);
+        img.rectTransform.anchorMax = new Vector2(1f, 0.5f);
+        img.rectTransform.anchoredPosition = new Vector2(-400f, 0f);
+        string[] extra = { "Extrude", "Line Cut", "Loop Cut", "Mirror", "Detach", "Dissolve", "Fill" };
+        for (int i = 0; i < extra.Length; i++)
+        {
+            var e = Panel(img.transform, new Vector2(-320f + i * 105f, 8f), new Vector2(96f, 58f), new Color(0.13f, 0.13f, 0.13f, 1f));
+            Label(e.transform, extra[i], 14, Dim, new Vector2(0f, 10f), new Vector2(94f, 20f));
+            Label(e.transform, "soon", 11, new Color(0.35f, 0.35f, 0.35f, 1f), new Vector2(0f, -12f), new Vector2(94f, 16f));
+        }
+        meshSheet.SetActive(false);
+    }
+
+    // ---------- material sheet ----------
     void BuildMaterialSheet()
     {
-        var img = Panel(editorPage.transform, new Vector2(0f, -520f), new Vector2(1000f, 420f), new Color(0.12f, 0.13f, 0.15f, 0.99f));
+        var img = Panel(editorPage.transform, Vector2.zero, new Vector2(1600f, 300f), new Color(0.145f, 0.145f, 0.145f, 0.995f));
         matSheet = img.gameObject;
         img.rectTransform.anchorMin = new Vector2(0.5f, 0f);
         img.rectTransform.anchorMax = new Vector2(0.5f, 0f);
-        Label(matSheet.transform, "MATERIAL", 28, TextDim, new Vector2(-360f, 165f), new Vector2(280f, 40f), TextAnchor.MiddleLeft);
-        Btn(matSheet.transform, "x", new Vector2(450f, 165f), new Vector2(70f, 70f), Panel3, () => matSheet.SetActive(false), 30);
+        img.rectTransform.anchoredPosition = new Vector2(0f, 150f);
+
+        Label(matSheet.transform, "MATERIAL", 18, TextDim, new Vector2(-640f, 112f), new Vector2(240f, 26f), TextAnchor.MiddleLeft);
+        Btn(matSheet.transform, "Done", new Vector2(730f, 112f), new Vector2(90f, 34f), Panel3, () => matSheet.SetActive(false), 16);
+
+        var plusTile = Panel(matSheet.transform, new Vector2(-740f, 20f), new Vector2(60f, 60f), Panel3);
+        var pb = plusTile.gameObject.AddComponent<Button>();
+        pb.onClick.AddListener(() => Toast("New material slots come with the material library"));
+        var pIc = Rect(plusTile.transform, "Icon", Vector2.zero, new Vector2(26f, 26f));
+        var pI = pIc.gameObject.AddComponent<Image>();
+        pI.sprite = IconGen.Get("plus"); pI.color = TextDim; pI.raycastTarget = false;
 
         Color[] sw = {
-            new Color(0.62f, 0.66f, 0.72f), new Color(0.9f, 0.9f, 0.92f), new Color(0.16f, 0.17f, 0.2f),
+            new Color(0.72f, 0.74f, 0.78f), new Color(0.92f, 0.92f, 0.94f), new Color(0.16f, 0.17f, 0.2f),
             new Color(0.86f, 0.29f, 0.29f), new Color(0.95f, 0.66f, 0.24f), new Color(0.35f, 0.78f, 0.42f),
-            new Color(0.29f, 0.62f, 1f), new Color(0.62f, 0.42f, 0.9f)
+            new Color(0.42f, 0.55f, 0.95f), new Color(0.72f, 0.48f, 0.92f)
         };
         for (int i = 0; i < sw.Length; i++)
         {
             var c = sw[i];
-            Btn(matSheet.transform, "", new Vector2(-350f + i * 100f, 85f), new Vector2(80f, 80f), c, () =>
+            var tile = Panel(matSheet.transform, new Vector2(-656f + i * 68f, 26f), new Vector2(54f, 54f), c);
+            var b = tile.gameObject.AddComponent<Button>();
+            b.onClick.AddListener(() =>
             {
                 if (matTarget == null) return;
                 var col = c; col.a = matTarget.color.a;
                 matTarget.SetColor(col);
+                Toast("Colour applied");
             });
+            Label(matSheet.transform, "mat " + (i + 1), 12, TextDim, new Vector2(-656f + i * 68f, -14f), new Vector2(66f, 18f));
         }
 
-        texSwatch = Panel(matSheet.transform, new Vector2(-330f, -40f), new Vector2(150f, 110f), Panel3);
-        Btn(matSheet.transform, "Texture", new Vector2(-140f, -40f), new Vector2(220f, 110f), Panel3, () => OpenFileSheet("img"), 26);
-
-        Label(matSheet.transform, "Reflection", 24, TextDim, new Vector2(160f, 5f), new Vector2(200f, 40f));
-        metalSlider = Slider(matSheet.transform, new Vector2(380f, 5f), new Vector2(260f, 40f), 0f, 1f, 0.45f, v => { if (matTarget != null) matTarget.mat.SetFloat("_Glossiness", v); });
-        Label(matSheet.transform, "Transparency", 24, TextDim, new Vector2(160f, -85f), new Vector2(220f, 40f));
-        alphaSlider = Slider(matSheet.transform, new Vector2(380f, -85f), new Vector2(260f, 40f), 0.05f, 1f, 1f, v =>
+        // property columns: only the four that do something are live
+        string[] cols = { "Color", "Texture", "Reflection", "Transparency", "Normal", "Pixel Blur", "Cull", "Rename" };
+        for (int i = 0; i < cols.Length; i++)
         {
-            if (matTarget == null) return;
-            var c = matTarget.color; c.a = v;
-            matTarget.mat.color = c;
-            bool transparent = v < 0.99f;
-            matTarget.mat.SetFloat("_Mode", transparent ? 3f : 0f);
-            if (transparent)
-            {
-                matTarget.mat.SetOverrideTag("RenderType", "Transparent");
-                matTarget.mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
-                matTarget.mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
-                matTarget.mat.SetInt("_ZWrite", 0);
-                matTarget.mat.EnableKeyword("_ALPHABLEND_ON");
-                matTarget.mat.renderQueue = 3000;
-            }
-            else
-            {
-                matTarget.mat.SetOverrideTag("RenderType", "Opaque");
-                matTarget.mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.One);
-                matTarget.mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.Zero);
-                matTarget.mat.SetInt("_ZWrite", 1);
-                matTarget.mat.DisableKeyword("_ALPHABLEND_ON");
-                matTarget.mat.renderQueue = -1;
-            }
-        });
+            float x = -92f + i * 92f;
+            bool live = i <= 3;
+            var cell = Panel(matSheet.transform, new Vector2(x, 20f), new Vector2(84f, 88f), live ? Panel3 : new Color(0.13f, 0.13f, 0.13f, 1f));
+            Label(cell.transform, cols[i], 12, live ? Ink : Dim, new Vector2(0f, -32f), new Vector2(82f, 18f));
+        }
+
+        texSwatch = Panel(matSheet.transform, new Vector2(-92f, 40f), new Vector2(40f, 40f), Panel3);
+        var texBtn = texSwatch.gameObject.AddComponent<Button>();
+        texBtn.onClick.AddListener(() => OpenFileSheet("img"));
+
+        metalSlider = Slider(matSheet.transform, new Vector2(92f, 40f), new Vector2(64f, 24f), 0f, 1f, 0.45f, v => { if (matTarget != null) matTarget.mat.SetFloat("_Glossiness", v); });
+        alphaSlider = Slider(matSheet.transform, new Vector2(184f, 40f), new Vector2(64f, 24f), 0.05f, 1f, 1f, v => SetAlpha(v));
+
         matSheet.SetActive(false);
+    }
+
+    void SetAlpha(float v)
+    {
+        if (matTarget == null) return;
+        var c = matTarget.color; c.a = v;
+        matTarget.mat.color = c;
+        bool transparent = v < 0.99f;
+        if (transparent)
+        {
+            matTarget.mat.SetOverrideTag("RenderType", "Transparent");
+            matTarget.mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            matTarget.mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            matTarget.mat.SetInt("_ZWrite", 0);
+            matTarget.mat.EnableKeyword("_ALPHABLEND_ON");
+            matTarget.mat.renderQueue = 3000;
+        }
+        else
+        {
+            matTarget.mat.SetOverrideTag("RenderType", "Opaque");
+            matTarget.mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.One);
+            matTarget.mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.Zero);
+            matTarget.mat.SetInt("_ZWrite", 1);
+            matTarget.mat.DisableKeyword("_ALPHABLEND_ON");
+            matTarget.mat.renderQueue = -1;
+        }
     }
 
     Slider Slider(Transform parent, Vector2 pos, Vector2 size, float min, float max, float val, Action<float> onChange)
     {
         var rt = Rect(parent, "Slider", pos, size);
         var s = rt.gameObject.AddComponent<Slider>();
-        Panel(rt, Vector2.zero, new Vector2(size.x, 8f), new Color(0.28f, 0.3f, 0.34f));
-        var fillArea = Rect(rt, "Fill", Vector2.zero, new Vector2(size.x, 8f));
-        var fill = Panel(fillArea, Vector2.zero, new Vector2(size.x, 8f), Accent);
+        Panel(rt, Vector2.zero, new Vector2(size.x, 6f), new Color(0.26f, 0.26f, 0.26f));
+        var fillArea = Rect(rt, "Fill", Vector2.zero, new Vector2(size.x, 6f));
+        var fill = Panel(fillArea, Vector2.zero, new Vector2(0f, 6f), Accent);
+        fill.rectTransform.anchorMin = new Vector2(0f, 0.5f);
+        fill.rectTransform.anchorMax = new Vector2(1f, 0.5f);
+        fill.rectTransform.sizeDelta = new Vector2(0f, 6f);
         var handleArea = Rect(rt, "Handle", Vector2.zero, new Vector2(size.x, size.y));
-        var handle = Panel(handleArea, Vector2.zero, new Vector2(34f, 34f), Color.white);
+        var handle = Panel(handleArea, Vector2.zero, new Vector2(18f, 18f), Ink);
         s.fillRect = fill.rectTransform;
         s.handleRect = handle.rectTransform;
         s.targetGraphic = handle;
@@ -428,14 +604,15 @@ public class UI : MonoBehaviour
         }
     }
 
+    // ---------- file sheet ----------
     string fileMode;
 
     void BuildFileSheet()
     {
-        var img = Panel(editorPage.transform, Vector2.zero, new Vector2(1000f, 1100f), new Color(0.11f, 0.12f, 0.14f, 0.99f));
+        var img = Panel(editorPage.transform, Vector2.zero, new Vector2(900f, 560f), new Color(0.145f, 0.145f, 0.145f, 0.995f));
         fileSheet = img.gameObject;
-        Label(fileSheet.transform, "FILES", 30, TextDim, new Vector2(-380f, 500f), new Vector2(300f, 40f), TextAnchor.MiddleLeft);
-        Btn(fileSheet.transform, "x", new Vector2(440f, 500f), new Vector2(70f, 70f), Panel3, () => fileSheet.SetActive(false), 30);
+        Label(fileSheet.transform, "FILES", 20, TextDim, new Vector2(-360f, 240f), new Vector2(300f, 30f), TextAnchor.MiddleLeft);
+        Btn(fileSheet.transform, "Done", new Vector2(380f, 240f), new Vector2(90f, 34f), Panel3, () => fileSheet.SetActive(false), 16);
         fileSheet.SetActive(false);
     }
 
@@ -445,30 +622,30 @@ public class UI : MonoBehaviour
         fileSheet.SetActive(true);
         var old = fileSheet.transform.Find("List");
         if (old != null) Destroy(old.gameObject);
-        var listRoot = Rect(fileSheet.transform, "List", new Vector2(0f, -60f), new Vector2(940f, 980f));
+        var listRoot = Rect(fileSheet.transform, "List", new Vector2(0f, -30f), new Vector2(840f, 460f));
         var sr = listRoot.gameObject.AddComponent<ScrollRect>();
-        var inner = Rect(listRoot, "Content", Vector2.zero, new Vector2(940f, 980f));
+        var inner = Rect(listRoot, "Content", Vector2.zero, new Vector2(840f, 460f));
         inner.anchorMin = new Vector2(0f, 1f); inner.anchorMax = new Vector2(1f, 1f); inner.pivot = new Vector2(0.5f, 1f);
         sr.content = inner; sr.viewport = listRoot; sr.horizontal = false; sr.vertical = true;
         listRoot.gameObject.AddComponent<RectMask2D>();
 
-        float y = -10f;
+        float y = -8f;
         string[] ext = mode == "glb" ? new[] { ".glb", ".gltf" } : new[] { ".png", ".jpg", ".jpeg" };
         var files = new List<string>();
         foreach (var d in Io.BrowseDirs()) files.AddRange(Io.Files(d, ext));
         if (files.Count == 0)
-            Label(inner, "No " + (mode == "glb" ? "GLB" : "image") + " files found on this device yet.", 26, TextDim, new Vector2(0f, -60f), new Vector2(900f, 60f));
+            Label(inner, "No " + (mode == "glb" ? "GLB" : "image") + " files found on this device yet.", 20, TextDim, new Vector2(0f, -50f), new Vector2(800f, 40f));
         foreach (var f in files)
         {
             var name = Path.GetFileName(f);
             var path = f;
-            var b = Btn(inner, name, new Vector2(0f, y - 45f), new Vector2(900f, 90f), Panel2, () => PickFile(path), 24);
+            var b = Btn(inner, name, new Vector2(0f, y - 34f), new Vector2(800f, 62f), Panel2, () => PickFile(path), 20);
             var brt = b.GetComponent<RectTransform>();
             brt.anchorMin = new Vector2(0.5f, 1f);
             brt.anchorMax = new Vector2(0.5f, 1f);
-            y -= 100f;
+            y -= 72f;
         }
-        inner.sizeDelta = new Vector2(940f, Mathf.Max(980f, -y + 20f));
+        inner.sizeDelta = new Vector2(840f, Mathf.Max(460f, -y + 10f));
     }
 
     void PickFile(string path)
@@ -511,7 +688,7 @@ public class UI : MonoBehaviour
         if (toastText == null) return;
         toastText.text = msg;
         toastT = 2.6f;
-        toastText.color = Color.white;
+        toastText.color = Ink;
     }
 
     void ShowSettings()
