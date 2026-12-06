@@ -295,6 +295,13 @@ public class App : MonoBehaviour
 
     void Tap(Vector2 screen)
     {
+        var rv = RigView.Current;
+        if (rv != null && RigView.Show)
+        {
+            int bi = rv.PickBone(screen);
+            if (bi >= 0) { rv.Select(bi); return; }
+            if (rv.selected >= 0) rv.Select(-1);
+        }
         var ray = cam.ScreenPointToRay(screen);
         RaycastHit hit;
         if (!Physics.Raycast(ray, out hit, 800f, ~(1 << 8)))
