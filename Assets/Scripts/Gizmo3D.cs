@@ -21,14 +21,17 @@ public static class Gizmo3D
     static readonly Vector3[] AxisDir = { Vector3.right, Vector3.up, Vector3.forward };
     static readonly Transform[] axisRoots = new Transform[3];
 
-    // Screen size of one handle, in pixels of the 3D viewport.
-    const float HandlePixels = 150f;
+    // Handle geometry is authored in the reference app's pixels (2400x1080). The UI is
+    // laid out at 1600x720, so one reference pixel is 2/3 of a screen pixel here.
+    const float RefToScreen = 2f / 3f;
+    public const float HandleLen = 160f;    // surface to tip, reference pixels
+    public const float ScaleLen = 138f;
 
     static float HandleScale(App app)
     {
         float worldHeight = 2f * app.dist * Mathf.Tan(app.cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
         float screenH = app.cam.pixelHeight > 0 ? app.cam.pixelHeight : (Screen.height > 0 ? Screen.height : 1080);
-        return Mathf.Max(HandlePixels * (worldHeight / screenH) / 1.6f, 0.02f);
+        return Mathf.Max(RefToScreen * worldHeight / screenH, 0.0002f);
     }
 
     // Keeps the handles the same size on screen and inside the viewport as the camera
@@ -47,11 +50,42 @@ public static class Gizmo3D
         {
             var ax = axisRoots[a];
             if (ax == null) continue;
-            // start each handle at the object's surface, not at its pivot
             float off = SurfaceOffset(app, root, AxisDir[a]);
-            ax.localPosition = AxisDir[a] * (off / s);
-            ax.localScale = new Vector3(1f, FitLen(app, root, AxisDir[a], s, off), 1f);
+            float start, u;
+            FitAxis(app, root, AxisDir[a], s, off, app.mode == 3 ? ScaleLen : HandleLen, out start, out u);
+            ax.localPosition = AxisDir[a] * (start / s);
+            ax.localScale = Vector3.one * u;
         }
+    }
+
+    static bool Fits(App app, Vector3 world, Rect vr, float margin)
+    {
+        var p = app.cam.WorldToScreenPoint(world);
+        if (p.z <= 0f) return false;
+        return p.x >= vr.xMin + margin && p.x <= vr.xMax - margin &&
+               p.y >= vr.yMin + margin && p.y <= vr.yMax - margin;
+    }
+
+    // Keeps a handle whole: it slides back toward the pivot first, and only if that is not
+    // enough does it shrink uniformly. Never squashed, so the head keeps its proportions.
+    static void FitAxis(App app, Transform root, Vector3 dir, float s, float surface, float len, out float start, out float u)
+    {
+        var vr = app.cam.pixelRect;
+        var dirWorld = root.rotation * dir;
+        const float margin = 12f;
+        float[] scales = { 1f, 0.75f, 0.55f };
+        foreach (float cand in scales)
+        {
+            for (int i = 0; i <= 12; i++)
+            {
+                float st = surface - surface * i / 12f;
+                if (Fits(app, root.position + dirWorld * (st + len * s * cand), vr, margin))
+                {
+                    start = st; u = cand; return;
+                }
+            }
+        }
+        start = 0f; u = 0.55f;
     }
 
     // Distance from the pivot to the object's surface along one axis, in world units.
@@ -71,7 +105,12 @@ public static class Gizmo3D
         var app = App.I;
         if (app == null || app.gizmoRoot == null) return;
         for (int i = app.gizmoRoot.childCount - 1; i >= 0; i--)
-            Object.Destroy(app.gizmoRoot.GetChild(i).gameObject);
+        {
+            // hide first: Destroy is deferred, and a leftover gizmo would draw for a frame
+            var c = app.gizmoRoot.GetChild(i).gameObject;
+            c.SetActive(false);
+            Object.Destroy(c);
+        }
         for (int a = 0; a < 3; a++) axisRoots[a] = null;
         if (app.selected == null || app.mode == 0) return;
 
@@ -98,34 +137,38 @@ public static class Gizmo3D
                 axisRoots[a] = ax.transform;
                 ax.layer = 8;
                 var hit = ax.AddComponent<CapsuleCollider>();
-                hit.radius = 0.11f;
-                hit.height = 1.6f;
-                hit.center = new Vector3(0f, 0.8f, 0f);
+                hit.radius = 11f;
+                hit.height = 160f;
+                hit.center = new Vector3(0f, 80f, 0f);
                 hit.isTrigger = true;
                 ax.AddComponent<Handle>().axis = a;
 
+                // move mode: shaft 8 wide x 86 long, cone head 48 wide x 72 tall, 160 to the tip
+                // scale mode: shaft 21 wide, box head 49 x 70, 138 to the tip
                 var shaft = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
                 shaft.transform.SetParent(ax.transform, false);
-                shaft.transform.localPosition = Vector3.up * 0.375f;
-                shaft.transform.localScale = new Vector3(0.021f, 0.375f, 0.021f);
                 Paint(shaft, mat, a);
 
                 GameObject head;
                 if (app.mode == 1)
                 {
+                    shaft.transform.localPosition = Vector3.up * 45f;
+                    shaft.transform.localScale = new Vector3(4f, 43f, 4f);
                     head = new GameObject("head");
-                    head.AddComponent<MeshFilter>().sharedMesh = Prims.Cone(0.16f, 0.85f, 14);
+                    head.AddComponent<MeshFilter>().sharedMesh = Prims.Cone(24f, 72f, 16);
                     head.AddComponent<MeshRenderer>();
                     head.AddComponent<MeshCollider>().sharedMesh = head.GetComponent<MeshFilter>().sharedMesh;
                     head.transform.SetParent(ax.transform, false);
-                    head.transform.localPosition = Vector3.up * 0.75f;
+                    head.transform.localPosition = Vector3.up * 88f;
                 }
                 else
                 {
+                    shaft.transform.localPosition = Vector3.up * 34f;
+                    shaft.transform.localScale = new Vector3(10.5f, 34f, 10.5f);
                     head = GameObject.CreatePrimitive(PrimitiveType.Cube);
                     head.transform.SetParent(ax.transform, false);
-                    head.transform.localPosition = Vector3.up * 1.45f;
-                    head.transform.localScale = new Vector3(0.22f, 0.22f, 0.22f);
+                    head.transform.localPosition = Vector3.up * 103f;
+                    head.transform.localScale = new Vector3(49f, 70f, 49f);
                 }
                 Paint(head, mat, a);
             }
@@ -133,7 +176,7 @@ public static class Gizmo3D
             {
                 var ring = new GameObject("ring");
                 var mf = ring.AddComponent<MeshFilter>();
-                mf.sharedMesh = Prims.Torus(1.05f, 0.035f, 40, 8);
+                mf.sharedMesh = Prims.Torus(160f, 4f, 64, 8);
                 ring.AddComponent<MeshRenderer>();
                 var mc = ring.AddComponent<MeshCollider>();
                 mc.sharedMesh = mf.sharedMesh;
@@ -143,23 +186,6 @@ public static class Gizmo3D
             }
         }
         Fit();
-    }
-
-    // Shorten a handle until its head, tip included, stays inside the 3D viewport rect.
-    static float FitLen(App app, Transform root, Vector3 dir, float s, float offset)
-    {
-        var vr = app.cam.pixelRect;
-        var dirWorld = root.rotation * dir;
-        const float margin = 12f;
-        for (float t = 1f; t >= 0.3f; t -= 0.05f)
-        {
-            var tip = root.position + dirWorld * (offset + 1.6f * t * s);
-            var p = app.cam.WorldToScreenPoint(tip);
-            if (p.z <= 0f) continue;
-            if (p.x >= vr.xMin + margin && p.x <= vr.xMax - margin &&
-                p.y >= vr.yMin + margin && p.y <= vr.yMax - margin) return t;
-        }
-        return 0.3f;
     }
 
     static Material Mat(string name)
