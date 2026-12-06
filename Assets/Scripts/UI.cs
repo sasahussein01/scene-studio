@@ -862,7 +862,25 @@ public partial class UI : MonoBehaviour
         Label(c3.transform, "Models", 21, Ink, new Vector2(0f, -35f), new Vector2(200f, 30f));
         Label(c2.transform, "Import", 21, Ink, new Vector2(0f, -35f), new Vector2(200f, 30f));
 
+        var c4 = RoundPanel(img.transform, new Vector2(125f, -253f), new Vector2(216f, 213f), Panel2, 16);
+        var cb4 = c4.gameObject.AddComponent<Button>();
+        cb4.onClick.AddListener(() => { SheetSet(shapeSheet, false); ImportSample("Fox"); });
+        Glyph(c4.transform, "rigging", new Vector2(0f, 21f), 56f, Ink);
+        Label(c4.transform, "Fox (rigged)", 21, Ink, new Vector2(0f, -35f), new Vector2(210f, 30f));
+
         shapeSheet.SetActive(false);
+    }
+
+    // a rigged sample with 3 animation clips, bundled so the skeleton tools can be tried at once
+    void ImportSample(string name)
+    {
+        var ta = Resources.Load<TextAsset>("Samples/" + name);
+        if (ta == null) { Toast("Sample missing"); return; }
+        Io.Ensure();
+        var path = Path.Combine(Io.ExportDir, "sample_" + name + ".glb");
+        File.WriteAllBytes(path, ta.bytes);
+        Toast("Importing...");
+        ImportAsync(path);
     }
 
     void FilterShapes(string q)
