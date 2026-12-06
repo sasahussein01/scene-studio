@@ -849,6 +849,10 @@ public class UI : MonoBehaviour
         }
 
         // property row
+        // back tile in front of the property row, as in the reference
+        var propBack = RoundPanel(matSheet.transform, new Vector2(-696f, -81.5f), new Vector2(62f, 81f), new Color(0.173f, 0.173f, 0.173f, 1f), 7);
+        propBack.raycastTarget = false;
+        Glyph(propBack.transform, "chevron", Vector2.zero, 34f, Ink);
         string[] cols = { "Color", "Texture", "Reflection", "Transpar...", "Normal ...", "Reflectio...", "Pixel Ble...", "Cull", "Rename" };
         for (int i = 0; i < cols.Length; i++)
         {
