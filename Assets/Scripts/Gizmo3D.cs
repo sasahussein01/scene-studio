@@ -17,7 +17,7 @@ public static class Gizmo3D
     static Vector3 axisWorld;
     static Vector2 axisScreen;
 
-    static readonly Color[] AxisCol = { new Color(0.95f, 0.29f, 0.33f), new Color(0.36f, 0.85f, 0.4f), new Color(0.31f, 0.6f, 1f) };
+    static readonly string[] AxisMat = { "MatGizmoRed", "MatGizmoGreen", "MatGizmoBlue" };
 
     public static void Rebuild()
     {
@@ -28,7 +28,8 @@ public static class Gizmo3D
         if (app.selected == null || app.mode == 0) return;
 
         var root = app.gizmoRoot;
-        root.position = app.selected.transform.position;
+        root.position = app.ElementPivot();
+        root.rotation = app.pivotLocal ? app.selected.transform.rotation : Quaternion.identity;
         float s = Mathf.Clamp(app.dist * 0.09f, 0.35f, 4f);
         root.localScale = Vector3.one * s;
 
@@ -36,7 +37,7 @@ public static class Gizmo3D
         {
             var dir = a == 0 ? Vector3.right : a == 1 ? Vector3.up : Vector3.forward;
             var rot = Quaternion.FromToRotation(Vector3.up, dir);
-            var mat = Mat(AxisCol[a]);
+            var mat = Mat(AxisMat[a]);
 
             if (app.mode == 1 || app.mode == 3)
             {
@@ -82,13 +83,12 @@ public static class Gizmo3D
         }
     }
 
-    static Material Mat(Color c)
+    static Material Mat(string name)
     {
+        var src = Resources.Load<Material>("Materials/" + name);
+        if (src != null) return new Material(src);
         var m = new Material(Shader.Find("Standard"));
-        m.color = c;
-        m.EnableKeyword("_EMISSION");
-        m.SetColor("_EmissionColor", c * 0.35f);
-        m.SetFloat("_Glossiness", 0.2f);
+        m.color = Color.magenta;
         return m;
     }
 
@@ -130,6 +130,28 @@ public static class Gizmo3D
         var app = App.I;
         if (!Dragging || app == null || app.selected == null) return;
         var t = app.selected.transform;
+
+        if (app.elemIdx != null)
+        {
+            if (app.mode == 2)
+            {
+                var e0 = startScreen - pivotScreen;
+                var e1 = screen - pivotScreen;
+                float eang = Vector2.SignedAngle(e0, e1);
+                var eworld = axis == 0 ? t.right : axis == 1 ? t.up : t.forward;
+                app.ElementRotate(eworld, -eang);
+            }
+            else
+            {
+                float ealong = 0f;
+                if (axisScreen.sqrMagnitude > 1f)
+                    ealong = Vector2.Dot(screen - startScreen, axisScreen.normalized) / axisScreen.magnitude;
+                if (app.mode == 1) app.ElementMove(axisWorld * ealong);
+                else if (app.mode == 3) app.ElementScale(axisWorld, Mathf.Clamp(1f + ealong, 0.1f, 20f));
+            }
+            app.gizmoRoot.position = app.ElementPivot();
+            return;
+        }
 
         if (app.mode == 2)
         {
