@@ -63,6 +63,7 @@ public class UI : MonoBehaviour
             es.AddComponent<EventSystem>();
             es.AddComponent<StandaloneInputModule>();
         }
+        SeedFirstProject();
         BuildStart();
         BuildEditor();
         BuildMaterialSheet();
@@ -303,6 +304,33 @@ public class UI : MonoBehaviour
     }
 
     // ---------- start page ----------
+    // first run: give the start page one real project with a real rendered preview
+    // instead of an empty list; projects saved before previews existed get one too
+    void SeedFirstProject()
+    {
+        if (App.I == null || App.I.cam == null) return;
+        if (Io.List().Count == 0)
+        {
+            App.I.projectName = "New Project 1";
+            App.I.projectId = Io.NewId();
+            App.I.Clear();
+            App.I.ApplyViewport();
+            App.I.Add("cube", new Vector3(0f, 0.6f, 0f));
+            Io.Save(App.I.Snapshot(), Io.CaptureThumb(512));
+        }
+        foreach (var p in Io.List())
+        {
+            if (Io.Thumb(p.id) != null) continue;
+            var d = Io.Load(p.id);
+            if (d == null) continue;
+            App.I.projectId = p.id;
+            App.I.Load(d);
+            App.I.ApplyViewport();
+            Io.Save(d, Io.CaptureThumb(512));
+        }
+        App.I.Clear();
+    }
+
     void BuildStart()
     {
         startPage = new GameObject("StartPage", typeof(RectTransform));
@@ -576,7 +604,7 @@ public class UI : MonoBehaviour
     {
         UpdatePill();
         var n = App.I.selected;
-        if (matSheet.activeSelf && n != null) BindMaterial(n);
+        if (matSheet != null && matSheet.activeSelf && n != null) BindMaterial(n);
         if (meshSheet != null && meshSheet.activeSelf) BindMesh();
         if (listSheet != null && listSheet.activeSelf) RefreshList();
         RefreshUndo();
