@@ -47,6 +47,12 @@ public static class Capture
         canvas.worldCamera = uiCam;
         canvas.planeDistance = 10f;
 
+        // keep the capture render target attached for the whole run, so camera pixel
+        // sizes and aspect are the real 1600x720 ones while the frames are built
+        var capRt = new RenderTexture(1600, 720, 24);
+        cam.targetTexture = capRt;
+        uiCam.targetTexture = capRt;
+
         Shot("start", cam);
 
         Priv(ui, "NewProject", (string)null);
@@ -96,13 +102,11 @@ public static class Capture
     {
         Canvas.ForceUpdateCanvases();
         int w = 1600, h = 720;
-        var rt = new RenderTexture(w, h, 24);
+        var rt = cam.targetTexture;
         Graphics.SetRenderTarget(rt);
         GL.Clear(true, true, new Color(0.07f, 0.08f, 0.09f, 1f));
 
-        cam.targetTexture = rt;
         cam.Render();
-        uiCam.targetTexture = rt;
         uiCam.Render();
 
         RenderTexture.active = rt;
@@ -110,11 +114,8 @@ public static class Capture
         tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
         tex.Apply();
         File.WriteAllBytes("/downloads/ss_" + name + ".png", tex.EncodeToPNG());
-        cam.targetTexture = null;
-        uiCam.targetTexture = null;
         RenderTexture.active = null;
         Object.DestroyImmediate(tex);
-        rt.Release();
         Debug.Log("CAPTURE saved " + name);
     }
 }
