@@ -21,12 +21,21 @@ public static class Capture
 
     public static void Run()
     {
+        Debug.Log("CAPTURE enter");
         var appGo = new GameObject("App");
         var app = appGo.AddComponent<App>();
         typeof(App).GetMethod("Awake", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(app, null);
         var uiGo = new GameObject("UI");
         var ui = uiGo.AddComponent<UI>();
         typeof(UI).GetMethod("Awake", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(ui, null);
+        Debug.Log("CAPTURE ui built");
+        // the editor has no frame loop, so objects a seed loaded are never destroyed by
+        // Destroy(); clear them here so a frame cannot inherit another project's scene
+        foreach (var mr in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+        {
+            if (mr == null || mr.gameObject.name == "Grid") continue;   // the viewport grid is ours
+            Object.DestroyImmediate(mr.gameObject);
+        }
 
         // flat unlit gizmo colour, and a neutral default material, both saved into the assets
         // so the player build carries them (Shader.Find at runtime would go pink)
@@ -75,6 +84,7 @@ public static class Capture
 
         // keep the capture render target attached for the whole run, so camera pixel
         // sizes and aspect are the real 1600x720 ones while the frames are built
+        Debug.Log("CAPTURE cam ok " + (cam != null));
         var capRt = new RenderTexture(1600, 720, 24);
         cam.targetTexture = capRt;
         uiCam.targetTexture = capRt;
@@ -142,6 +152,13 @@ public static class Capture
         if (rig != null) rig.RenderNow(38f);
         Canvas.ForceUpdateCanvases();
         Shot("addsheet", cam);
+
+        ui.OpenAssets(0);
+        Canvas.ForceUpdateCanvases();
+        Shot("textures", cam);
+        ui.OpenAssets(1);
+        Canvas.ForceUpdateCanvases();
+        Shot("models", cam);
 
         Debug.Log("CAPTURE OK");
         EditorApplication.Exit(0);
