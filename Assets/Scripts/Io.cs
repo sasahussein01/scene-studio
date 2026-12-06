@@ -144,6 +144,8 @@ public static class Io
             if (r != null) { n.rend = r; n.mat = r.material; }
             App.I.nodes.Add(n);
             App.I.Select(n);
+            var rig = RigView.Attach(holder);
+            if (rig != null) return "Imported " + holder.name + ": " + rig.BoneCount + " bones, " + rig.ClipCount + " clips";
             return "Imported " + holder.name;
         }
         catch (Exception e) { return "Import failed: " + e.Message; }
