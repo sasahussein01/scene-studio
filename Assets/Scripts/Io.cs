@@ -88,13 +88,16 @@ public static class Io
         if (app == null || app.cam == null) return null;
         var rt = new RenderTexture(size, size, 24);
         var prev = app.cam.targetTexture;
+        float prevAspect = app.cam.aspect;
         app.cam.targetTexture = rt;
+        app.cam.aspect = 1f;               // square tile: fill it instead of letterboxing
         app.cam.Render();
         RenderTexture.active = rt;
         var tex = new Texture2D(size, size, TextureFormat.RGB24, false);
         tex.ReadPixels(new Rect(0, 0, size, size), 0, 0);
         tex.Apply();
         app.cam.targetTexture = prev;
+        app.cam.aspect = prevAspect;
         RenderTexture.active = null;
         var png = tex.EncodeToPNG();
         UnityEngine.Object.Destroy(tex);
