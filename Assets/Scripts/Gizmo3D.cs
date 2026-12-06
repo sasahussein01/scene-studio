@@ -30,7 +30,9 @@ public static class Gizmo3D
         var root = app.gizmoRoot;
         root.position = app.ElementPivot();
         root.rotation = app.pivotLocal ? app.selected.transform.rotation : Quaternion.identity;
-        float s = Mathf.Clamp(app.dist * 0.09f, 0.35f, 4f);
+        // constant on-screen size: scale with the world height the camera covers at that distance
+        float worldHeight = 2f * app.dist * Mathf.Tan(app.cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+        float s = Mathf.Max(worldHeight * 0.16f, 0.12f);
         root.localScale = Vector3.one * s;
 
         for (int a = 0; a < 3; a++)
