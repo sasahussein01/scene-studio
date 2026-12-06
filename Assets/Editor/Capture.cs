@@ -52,30 +52,41 @@ public static class Capture
         Priv(ui, "NewProject", (string)null);
         var a = App.I;
         a.Add("cube", new Vector3(0f, 0.5f, 0f));
-        a.Add("sphere", new Vector3(-2.4f, 0.5f, 0.6f));
-        a.Add("cylinder", new Vector3(2.4f, 0.75f, 0.6f));
-        a.Add("torus", new Vector3(0.2f, 0.35f, 2.6f));
-        a.Add("pyramid", new Vector3(-1.2f, 0.5f, 2.8f));
-        a.Add("plane", new Vector3(1.6f, 0.01f, -2.2f));
         a.Select(a.nodes[0]);
         a.SetMode(1);
-        a.yaw = 35f;
-        a.pitch = 26f;
+        a.yaw = 32f;
+        a.pitch = 24f;
         a.FitToNodes();
-        Shot("editor_move", cam);
-
-        a.Select(a.nodes[0]);
-        a.SetMode(3);
-        Priv(ui, "Tool", "Material");
         Canvas.ForceUpdateCanvases();
-        Shot("editor_material", cam);
+        Priv(ui, "UpdatePill");
+        Canvas.ForceUpdateCanvases();
+        Shot("editor", cam);
 
-        Priv(ui, "Tool", "Material");
+        a.Add("sphere", new Vector3(1.8f, 0.5f, 0.4f));
         a.Select(a.nodes[1]);
-        a.SetSegments(a.nodes[1], 8);
-        Priv(ui, "ToggleMeshSheet");
+        a.FitToNodes();
         Canvas.ForceUpdateCanvases();
-        Shot("editor_mesh", cam);
+        Priv(ui, "UpdatePill");
+        Shot("sphere", cam);
+
+        // face selection, then stretch the face
+        a.SetSelectMode(1);
+        a.SetMode(3);
+        var sp = (Vector2)a.cam.WorldToScreenPoint(a.nodes[0].transform.position);
+        Priv(a, "Tap", sp);
+        if (a.elemIdx != null) a.ElementScale(Vector3.up, 2.2f);
+        a.FitToNodes();
+        Canvas.ForceUpdateCanvases();
+        Priv(ui, "UpdatePill");
+        Shot("face", cam);
+
+        a.SetSelectMode(0);
+        Priv(ui, "OpenShapeSheet");
+        Canvas.ForceUpdateCanvases();
+        var rig = Object.FindFirstObjectByType<PreviewRig>();
+        if (rig != null) rig.RenderNow(38f);
+        Canvas.ForceUpdateCanvases();
+        Shot("addsheet", cam);
 
         Debug.Log("CAPTURE OK");
         EditorApplication.Exit(0);
