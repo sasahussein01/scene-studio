@@ -17,30 +17,44 @@ public class BuildScript
         var so = new SerializedObject(objs[0]);
         var arr = so.FindProperty("m_AlwaysIncludedShaders");
         if (arr == null) { Debug.LogError("BUILD no m_AlwaysIncludedShaders"); return; }
+        // drop any glTF shader already pinned (an earlier run pinned the six exporter shaders too,
+        // and each pinned shader costs a full 3k-6k variant compile pass per architecture)
+        for (int i = arr.arraySize - 1; i >= 0; i--)
+        {
+            var sh = arr.GetArrayElementAtIndex(i).objectReferenceValue as Shader;
+            if (sh == null) continue;
+            var path = AssetDatabase.GetAssetPath(sh);
+            var lower = (path + "/" + sh.name).ToLowerInvariant();
+            if (!lower.Contains("gltfast") && !lower.Contains("gltf")) continue;
+            arr.DeleteArrayElementAtIndex(i);
+            Debug.Log("BUILD unpinned " + sh.name);
+        }
         var have = new System.Collections.Generic.HashSet<string>();
         for (int i = 0; i < arr.arraySize; i++)
         {
             var sh = arr.GetArrayElementAtIndex(i).objectReferenceValue as Shader;
             if (sh != null) have.Add(sh.name);
         }
+        // the three that draw a model at runtime; the exporter shaders stay out until the exporter ships
+        string[] want = { "glTF/PbrMetallicRoughness", "glTF/PbrSpecularGlossiness", "glTF/Unlit" };
         int added = 0;
-        foreach (var guid in AssetDatabase.FindAssets("t:Shader"))
+        foreach (var w in want)
         {
-            var path = AssetDatabase.GUIDToAssetPath(guid);
-            if (path == null) continue;
-            var lower = path.ToLowerInvariant();
-            if (!lower.Contains("gltfast") && !lower.Contains("gltf")) continue;
-            // only the shaders that draw a model at runtime; the six Hidden/glTFExport* shaders are
-            // for the exporter and are left out until it ships, because each pinned shader adds a
-            // full 3k-6k variant compile pass per architecture
-            if (lower.Contains("export")) continue;
-            var sh = AssetDatabase.LoadAssetAtPath<Shader>(path);
-            if (sh == null || have.Contains(sh.name)) continue;
+            if (have.Contains(w)) continue;
+            Shader found = null;
+            foreach (var guid in AssetDatabase.FindAssets("t:Shader"))
+            {
+                var path = AssetDatabase.GUIDToAssetPath(guid);
+                if (path == null || !path.ToLowerInvariant().Contains("gltfast")) continue;
+                var sh = AssetDatabase.LoadAssetAtPath<Shader>(path);
+                if (sh != null && sh.name == w) { found = sh; break; }
+            }
+            if (found == null) { Debug.LogError("BUILD missing shader " + w); continue; }
             arr.InsertArrayElementAtIndex(arr.arraySize);
-            arr.GetArrayElementAtIndex(arr.arraySize - 1).objectReferenceValue = sh;
-            have.Add(sh.name);
+            arr.GetArrayElementAtIndex(arr.arraySize - 1).objectReferenceValue = found;
+            have.Add(found.name);
             added++;
-            Debug.Log("BUILD included shader " + sh.name + " from " + path);
+            Debug.Log("BUILD included shader " + found.name);
         }
         so.ApplyModifiedProperties();
         AssetDatabase.SaveAssets();
@@ -60,7 +74,7 @@ public class BuildScript
         PlayerSettings.companyName = "Mostafa";
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.Mono2x);
-        PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+        PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARMv7 | AndroidArchitecture.ARM64;
         PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24;
         PlayerSettings.Android.forceInternetPermission = true;
         PlayerSettings.stripEngineCode = true;
