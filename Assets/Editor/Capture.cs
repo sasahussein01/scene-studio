@@ -171,6 +171,48 @@ public static class Capture
     }
 
 
+    public static void RigProof()
+    {
+        RigAssets.Ensure();
+        var appGo = new GameObject("App");
+        var app = appGo.AddComponent<App>();
+        typeof(App).GetMethod("Awake", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(app, null);
+        var uiGo = new GameObject("UI");
+        var ui = uiGo.AddComponent<UI>();
+        typeof(UI).GetMethod("Awake", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(ui, null);
+        foreach (var mr in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+            if (mr != null && mr.gameObject.name != "Grid") Object.DestroyImmediate(mr.gameObject);
+        var a = App.I;
+        a.nodes.Clear();
+        Priv(ui, "NewProject", (string)null);
+        var capRt = new RenderTexture(1600, 720, 24);
+        a.cam.targetTexture = capRt;
+        var canvas = Object.FindFirstObjectByType<Canvas>();
+        SetLayer(canvas.gameObject, 5);
+        var uiCamGo = new GameObject("UICam");
+        uiCam = uiCamGo.AddComponent<Camera>();
+        uiCam.orthographic = true; uiCam.orthographicSize = 360f; uiCam.clearFlags = CameraClearFlags.Depth;
+        uiCam.cullingMask = 1 << 5; uiCam.depth = 10f; uiCam.nearClipPlane = 0.1f; uiCam.farClipPlane = 100f;
+        uiCam.transform.position = new Vector3(0f, 0f, -1f);
+        canvas.renderMode = RenderMode.ScreenSpaceCamera; canvas.worldCamera = uiCam; canvas.planeDistance = 10f;
+        uiCam.targetTexture = capRt;
+        var task = Io.ImportGLB("/downloads/rig_Fox.glb");
+        EditorApplication.update += () =>
+        {
+            if (!task.IsCompleted) return;
+            Debug.Log("RIG result: " + task.Result);
+            a.yaw = 35f; a.pitch = 15f;
+            a.FitToNodes();
+            Canvas.ForceUpdateCanvases();
+            foreach (var r in RigView.All) r.Refresh();
+            Shot("rig", a.cam);
+            RigView.SetShow(false);
+            Shot("rig_off", a.cam);
+            Debug.Log("RIG done");
+            EditorApplication.Exit(0);
+        };
+    }
+
     public static void ExportProof()
     {
         var appGo = new GameObject("App");
