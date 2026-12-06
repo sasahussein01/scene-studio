@@ -115,8 +115,14 @@ public static class Io
         string path = Path.Combine(ExportDir, San(App.I.projectName) + ".glb");
         var settings = new ExportSettings { Format = GltfFormat.Binary };
         var export = new GameObjectExport(settings);
+        // editor-only helpers (selection outline) must not end up in the file
+        var hidden = new List<GameObject>();
+        foreach (var r in roots)
+            foreach (var t in r.GetComponentsInChildren<Transform>(false))
+                if (t != null && t.name == "SelectionOutline") { hidden.Add(t.gameObject); t.gameObject.SetActive(false); }
         export.AddScene(roots.ToArray(), App.I.projectName);
         bool ok = await export.SaveToFileAndDispose(path);
+        foreach (var h in hidden) if (h != null) h.SetActive(true);
         return ok ? "Exported GLB\n" + path : "GLB export failed";
     }
 
