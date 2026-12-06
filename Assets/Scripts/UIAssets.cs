@@ -12,6 +12,11 @@ using UnityEngine.UI;
 [Serializable] class G3Media { public string og; }
 [Serializable] class G3File { public string format; public string variant; public long bytes; public string url; }
 [Serializable] class G3Model { public string slug; public G3Name name; public string tier; public G3Media media; public G3File[] files; }
+[Serializable] class SfSz { public long size; }
+[Serializable] class SfArch { public SfSz glb; }
+[Serializable] class S2Model { public string uid; public string name; public bool isDownloadable; public SfThumbs thumbnails; public SfArch archives; }
+[Serializable] class S2Page { public S2Model[] results; }
+[Serializable] class SfMe { public string username; }
 [Serializable] class G3Doc { public G3Model[] models; }
 
 public class AssetItem
@@ -24,9 +29,9 @@ public static class AssetCache
 {
     public static string Dir { get { var d = Path.Combine(Io.Root, "cache"); Directory.CreateDirectory(d); return d; } }
     public static string Sub(string s) { var d = Path.Combine(Dir, s); Directory.CreateDirectory(d); return d; }
-    public static string Catalog(int kind) { return Path.Combine(Dir, kind == 0 ? "tex_catalog.txt" : "models_catalog.txt"); }
-    public static string Thumb(int kind, string id) { return Path.Combine(Sub("thumbs"), (kind == 0 ? "t_" : "m_") + id + ".img"); }
-    public static string File_(int kind, string id) { return Path.Combine(Sub(kind == 0 ? "textures" : "models"), id + (kind == 0 ? ".jpg" : ".glb")); }
+    public static string Catalog(int kind) { return Path.Combine(Dir, kind == 0 ? "tex_catalog.txt" : kind == 1 ? "models_catalog.txt" : "sf_catalog.txt"); }
+    public static string Thumb(int kind, string id) { return Path.Combine(Sub("thumbs"), (kind == 0 ? "t_" : kind == 1 ? "m_" : "s_") + id + ".img"); }
+    public static string File_(int kind, string id) { return Path.Combine(Sub(kind == 0 ? "textures" : "models"), (kind == 2 ? "sf_" : "") + id + (kind == 0 ? ".jpg" : ".glb")); }
 
     public static List<AssetItem> Load(int kind)
     {
@@ -83,7 +88,12 @@ public partial class UI
     int assetPageIdx;
     List<AssetItem> assetItems = new List<AssetItem>();
     readonly Dictionary<string, Sprite> thumbSprites = new Dictionary<string, Sprite>();
-    Button tabTex, tabMod;
+    Button tabTex, tabMod, tabSf, sfFreeBtn, sfTokenBtn;
+    InputField sfSearch, sfTokenField;
+    GameObject sfTokenPanel;
+    Text sfTokenStatus;
+    bool sfFree = true;
+    string sfQuery = "";
 
     void BuildAssetPage()
     {
@@ -93,14 +103,99 @@ public partial class UI
         IconBtn(img.transform, new Vector2(-696f, 317f), 44f, "chevron_back", () => SheetSet(assetPage, false), false, 12, 0.78f);
         tabTex = Btn(img.transform, "Textures", new Vector2(-520f, 317f), new Vector2(190f, 52f), Panel3, () => OpenAssets(0), 22, null, 14);
         tabMod = Btn(img.transform, "Models", new Vector2(-310f, 317f), new Vector2(190f, 52f), Panel2, () => OpenAssets(1), 22, null, 14);
-        assetCacheLabel = Label(img.transform, "", 18, TextDim, new Vector2(400f, 317f), new Vector2(360f, 30f), TextAnchor.MiddleRight);
-        Btn(img.transform, "Clear cache", new Vector2(680f, 317f), new Vector2(180f, 48f), Panel2, () => { AssetCache.Clear(); thumbSprites.Clear(); Toast("Cache cleared"); RefreshAssets(); }, 18, null, 12);
+        tabSf = Btn(img.transform, "Sketchfab", new Vector2(-100f, 317f), new Vector2(190f, 52f), Panel2, () => OpenAssets(2), 22, null, 14);
+        assetCacheLabel = Label(img.transform, "", 18, TextDim, new Vector2(470f, 317f), new Vector2(300f, 30f), TextAnchor.MiddleRight);
+        var sfield = RoundPanel(img.transform, new Vector2(300f, 317f), new Vector2(400f, 52f), Panel2, 14);
+        sfSearch = sfield.gameObject.AddComponent<InputField>();
+        var stx = Rect(sfield.transform, "Text", new Vector2(0f, 0f), new Vector2(370f, 40f)).gameObject.AddComponent<Text>();
+        stx.font = font; stx.fontSize = 20; stx.color = Ink; stx.alignment = TextAnchor.MiddleLeft; stx.supportRichText = false;
+        var sph = Rect(sfield.transform, "Placeholder", new Vector2(0f, 0f), new Vector2(370f, 40f)).gameObject.AddComponent<Text>();
+        sph.font = font; sph.fontSize = 20; sph.color = Dim; sph.text = "Search Sketchfab"; sph.alignment = TextAnchor.MiddleLeft;
+        sfSearch.textComponent = stx; sfSearch.placeholder = sph;
+        sfSearch.onEndEdit.AddListener(q => { sfQuery = q; if (assetKind == 2 && Application.isPlaying) Net.I.StartCoroutine(LoadCatalog(2)); });
+        sfTokenBtn = Btn(img.transform, "Token", new Vector2(540f, 317f), new Vector2(100f, 48f), Panel2, ToggleSfToken, 18, null, 12);
+        sfFreeBtn = Btn(img.transform, "Downloadable only: On", new Vector2(-380f, -334f), new Vector2(250f, 44f), Panel3, () => { sfFree = !sfFree; sfFreeBtn.GetComponentInChildren<Text>().text = "Downloadable only: " + (sfFree ? "On" : "Off"); if (Application.isPlaying) Net.I.StartCoroutine(LoadCatalog(2)); }, 17, null, 12);
+        BuildSfTokenPanel(img.transform);
+        Btn(img.transform, "Clear cache", new Vector2(700f, 317f), new Vector2(140f, 48f), Panel2, () => { AssetCache.Clear(); thumbSprites.Clear(); Toast("Cache cleared"); RefreshAssets(); }, 18, null, 12);
         assetStatus = Label(img.transform, "", 18, TextDim, new Vector2(0f, -334f), new Vector2(900f, 30f));
         Btn(img.transform, "Prev", new Vector2(-640f, -334f), new Vector2(110f, 44f), Panel2, () => { assetPageIdx = Mathf.Max(0, assetPageIdx - 1); RefreshAssets(); }, 18, null, 12);
         Btn(img.transform, "Next", new Vector2(640f, -334f), new Vector2(110f, 44f), Panel2, () => { assetPageIdx++; RefreshAssets(); }, 18, null, 12);
         var holder = Rect(img.transform, "Grid", new Vector2(0f, -10f), new Vector2(1500f, 600f));
         assetGrid = holder;
         assetPage.SetActive(false);
+    }
+
+    void BuildSfTokenPanel(Transform parent)
+    {
+        var pn = RoundPanel(parent, new Vector2(0f, 235f), new Vector2(1300f, 120f), new Color(0.15f, 0.15f, 0.15f, 1f), 16);
+        sfTokenPanel = pn.gameObject;
+        Label(pn.transform, "Sketchfab API token (free account: sketchfab.com > Settings > Password & API)", 17, TextDim, new Vector2(-170f, 40f), new Vector2(900f, 24f), TextAnchor.MiddleLeft);
+        var f = RoundPanel(pn.transform, new Vector2(-190f, -4f), new Vector2(860f, 46f), new Color(0.10f, 0.10f, 0.10f, 1f), 10);
+        sfTokenField = f.gameObject.AddComponent<InputField>();
+        var tt = Rect(f.transform, "Text", Vector2.zero, new Vector2(830f, 36f)).gameObject.AddComponent<Text>();
+        tt.font = font; tt.fontSize = 18; tt.color = Ink; tt.alignment = TextAnchor.MiddleLeft; tt.supportRichText = false;
+        sfTokenField.textComponent = tt;
+        Btn(pn.transform, "Save and check", new Vector2(430f, -4f), new Vector2(200f, 46f), Blue, () =>
+        {
+            Sketchfab.Token = sfTokenField.text.Trim();
+            if (Application.isPlaying) Net.I.StartCoroutine(CheckSfToken());
+        }, 18, null, 10);
+        sfTokenStatus = Label(pn.transform, "", 17, Ink, new Vector2(-170f, -42f), new Vector2(900f, 24f), TextAnchor.MiddleLeft);
+        sfTokenPanel.SetActive(false);
+    }
+
+    void ToggleSfToken()
+    {
+        sfTokenPanel.SetActive(!sfTokenPanel.activeSelf);
+        sfTokenPanel.transform.SetAsLastSibling();
+        sfTokenField.text = Sketchfab.Token;
+        sfTokenStatus.text = string.IsNullOrEmpty(Sketchfab.Token) ? "No token set. Browsing works without one. Downloading needs one." : "Token saved. Tap Save and check to test it.";
+    }
+
+    IEnumerator CheckSfToken()
+    {
+        if (string.IsNullOrEmpty(Sketchfab.Token)) { sfTokenStatus.text = "Token cleared."; yield break; }
+        sfTokenStatus.text = "Checking...";
+        using (var req = UnityWebRequest.Get("https://api.sketchfab.com/v3/me"))
+        {
+            req.SetRequestHeader("Authorization", "Token " + Sketchfab.Token);
+            yield return req.SendWebRequest();
+            if (req.responseCode == 200)
+            {
+                string u = "";
+                try { u = JsonUtility.FromJson<SfMe>(req.downloadHandler.text).username; } catch { }
+                sfTokenStatus.text = "Token works" + (string.IsNullOrEmpty(u) ? "." : " (account " + u + ").");
+            }
+            else if (req.responseCode == 401 || req.responseCode == 403) sfTokenStatus.text = "Sketchfab rejected this token.";
+            else sfTokenStatus.text = "Could not check (network or HTTP " + req.responseCode + ").";
+        }
+    }
+
+    IEnumerator DownloadSketchfab(AssetItem a)
+    {
+        Toast("Asking Sketchfab for the download...");
+        string glbUrl = null;
+        using (var req = UnityWebRequest.Get("https://api.sketchfab.com/v3/models/" + a.id + "/download"))
+        {
+            req.SetRequestHeader("Authorization", "Token " + Sketchfab.Token);
+            yield return req.SendWebRequest();
+            if (req.result != UnityWebRequest.Result.Success)
+            {
+                Toast(req.responseCode == 401 || req.responseCode == 403 ? "Sketchfab rejected your token or this model" : "Download not available (HTTP " + req.responseCode + ")");
+                yield break;
+            }
+            try { var d = JsonUtility.FromJson<SfDownload>(req.downloadHandler.text); if (d != null && d.glb != null) glbUrl = d.glb.url; } catch { }
+        }
+        if (string.IsNullOrEmpty(glbUrl)) { Toast("No GLB offered for this model"); yield break; }
+        Toast("Downloading " + a.name + "...");
+        using (var req = UnityWebRequest.Get(glbUrl))
+        {
+            yield return req.SendWebRequest();
+            if (req.result != UnityWebRequest.Result.Success) { Toast("Download failed (" + req.responseCode + ")"); yield break; }
+            File.WriteAllBytes(AssetCache.File_(2, a.id), req.downloadHandler.data);
+        }
+        Toast("Downloaded " + a.name);
+        if (assetPage.activeSelf) RefreshAssets();
     }
 
     public void OpenAssets(int kind)
@@ -112,6 +207,7 @@ public partial class UI
         assetPage.transform.SetAsLastSibling();
         if (fileSheet != null) fileSheet.SetActive(false);
         assetItems = AssetCache.Load(kind);
+        if (sfTokenPanel != null && kind != 2) sfTokenPanel.SetActive(false);
         RefreshAssets();
         if (Application.isPlaying) Net.I.StartCoroutine(LoadCatalog(kind));
     }
@@ -120,6 +216,35 @@ public partial class UI
     {
         assetStatus.text = "Loading...";
         var list = new List<AssetItem>();
+        if (kind == 2)
+        {
+            string url = "https://api.sketchfab.com/v3/search?type=models&count=24&sort_by=-likeCount" + (sfFree ? "&downloadable=true" : "") + "&q=" + UnityWebRequest.EscapeURL(sfQuery);
+            using (var req = UnityWebRequest.Get(url))
+            {
+                yield return req.SendWebRequest();
+                if (req.result != UnityWebRequest.Result.Success) { assetStatus.text = "Sketchfab search failed (HTTP " + req.responseCode + "). Showing cached items."; yield break; }
+                S2Page pg = null;
+                try { pg = JsonUtility.FromJson<S2Page>(req.downloadHandler.text); } catch { }
+                if (pg == null || pg.results == null) { assetStatus.text = "Could not read Sketchfab results."; yield break; }
+                foreach (var m in pg.results)
+                {
+                    string th = "";
+                    if (m.thumbnails != null && m.thumbnails.images != null)
+                    {
+                        int best = int.MaxValue;
+                        foreach (var im in m.thumbnails.images) if (im.width >= 200 && im.width < best) { best = im.width; th = im.url; }
+                        if (th == "" && m.thumbnails.images.Length > 0) th = m.thumbnails.images[0].url;
+                    }
+                    long sz = m.archives != null && m.archives.glb != null ? m.archives.glb.size : 0;
+                    list.Add(new AssetItem { id = m.uid, name = m.name ?? m.uid, size = sz, url = "", thumbUrl = th });
+                }
+            }
+            assetItems = list;
+            AssetCache.Save(2, list);
+            assetStatus.text = "";
+            RefreshAssets();
+            yield break;
+        }
         if (kind == 0)
         {
             using (var req = UnityWebRequest.Get("https://api.polyhaven.com/assets?t=textures"))
@@ -229,6 +354,11 @@ public partial class UI
         for (int i = assetGrid.childCount - 1; i >= 0; i--) Kill(assetGrid.GetChild(i).gameObject);
         tabTex.GetComponent<Image>().color = assetKind == 0 ? Panel3 : Panel2;
         tabMod.GetComponent<Image>().color = assetKind == 1 ? Panel3 : Panel2;
+        tabSf.GetComponent<Image>().color = assetKind == 2 ? Panel3 : Panel2;
+        sfSearch.gameObject.SetActive(assetKind == 2);
+        sfTokenBtn.gameObject.SetActive(assetKind == 2);
+        sfFreeBtn.gameObject.SetActive(assetKind == 2);
+        assetCacheLabel.gameObject.SetActive(assetKind != 2);
         assetCacheLabel.text = "Cache " + AssetCache.Size(AssetCache.Bytes());
         float ch = ((RectTransform)canvas.transform).rect.height;
         int rows = Mathf.Clamp(Mathf.FloorToInt((ch - 150f) / 285f), 1, 3);
@@ -237,7 +367,7 @@ public partial class UI
         int per = cols * rows;
         int maxPage = Mathf.Max(0, (assetItems.Count - 1) / per);
         assetPageIdx = Mathf.Clamp(assetPageIdx, 0, maxPage);
-        if (assetItems.Count == 0) { Label(assetGrid, assetKind == 0 ? "Loading textures from Poly Haven..." : "Loading models from grab3d...", 22, TextDim, Vector2.zero, new Vector2(800f, 40f)); return; }
+        if (assetItems.Count == 0) { Label(assetGrid, assetKind == 0 ? "Loading textures from Poly Haven..." : assetKind == 1 ? "Loading models from grab3d..." : "Search Sketchfab above, or wait for the top models to load...", 22, TextDim, Vector2.zero, new Vector2(800f, 40f)); return; }
         for (int i = 0; i < per; i++)
         {
             int idx = assetPageIdx * per + i;
@@ -273,7 +403,21 @@ public partial class UI
             else
             {
                 var item = a;
-                Btn(card.transform, "Download", new Vector2(0f, -122f), new Vector2(196f, 36f), Blue, () => { if (Application.isPlaying) Net.I.StartCoroutine(DownloadAsset(item, kind)); }, 17, null, 10);
+                Btn(card.transform, "Download", new Vector2(0f, -122f), new Vector2(196f, 36f), Blue, () =>
+                {
+                    if (!Application.isPlaying) return;
+                    if (kind == 2)
+                    {
+                        if (string.IsNullOrEmpty(Sketchfab.Token))
+                        {
+                            Toast("Sketchfab downloads need a free account token. Tap Token.");
+                            if (!sfTokenPanel.activeSelf) ToggleSfToken();
+                            return;
+                        }
+                        Net.I.StartCoroutine(DownloadSketchfab(item));
+                    }
+                    else Net.I.StartCoroutine(DownloadAsset(item, kind));
+                }, 17, null, 10);
             }
         }
         assetStatus.text = "Page " + (assetPageIdx + 1) + " of " + (maxPage + 1) + "   " + assetItems.Count + " items";
