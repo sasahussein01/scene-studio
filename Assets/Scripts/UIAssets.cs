@@ -118,7 +118,11 @@ public partial class UI
         sfFreeBtn = Btn(img.transform, "Downloadable only: On", new Vector2(-380f, -334f), new Vector2(250f, 44f), Panel3, () => { sfFree = !sfFree; sfFreeBtn.GetComponentInChildren<Text>().text = "Downloadable only: " + (sfFree ? "On" : "Off"); if (Application.isPlaying) Net.I.StartCoroutine(LoadCatalog(2)); }, 17, null, 12);
         BuildSfTokenPanel(img.transform);
         Btn(img.transform, "Clear cache", new Vector2(700f, 317f), new Vector2(140f, 48f), Panel2, () => { AssetCache.Clear(); thumbSprites.Clear(); Toast("Cache cleared"); RefreshAssets(); }, 18, null, 12);
-        assetStatus = Label(img.transform, "", 18, TextDim, new Vector2(0f, -334f), new Vector2(900f, 30f));
+        assetStatus = Label(img.transform, "", 18, TextDim, new Vector2(-40f, -334f), new Vector2(820f, 30f));
+        Btn(img.transform, "Retry", new Vector2(420f, -334f), new Vector2(110f, 44f), Panel2, () =>
+        {
+            if (Application.isPlaying) Net.I.StartCoroutine(LoadCatalog(assetKind));
+        }, 18, null, 12);
         Btn(img.transform, "Prev", new Vector2(-640f, -334f), new Vector2(110f, 44f), Panel2, () => { assetPageIdx = Mathf.Max(0, assetPageIdx - 1); RefreshAssets(); }, 18, null, 12);
         Btn(img.transform, "Next", new Vector2(640f, -334f), new Vector2(110f, 44f), Panel2, () => { assetPageIdx++; RefreshAssets(); }, 18, null, 12);
         var holder = Rect(img.transform, "Grid", new Vector2(0f, -10f), new Vector2(1500f, 600f));
@@ -224,9 +228,15 @@ public partial class UI
         if (Application.isPlaying) Net.I.StartCoroutine(LoadCatalog(kind));
     }
 
+    void AssetState(string msg, bool bad)
+    {
+        if (assetStatus != null) { assetStatus.text = msg; assetStatus.color = bad ? new Color(1f, 0.45f, 0.4f) : TextDim; }
+        if (bad) Debug.LogError("ASSETS " + msg); else Debug.Log("ASSETS " + msg);
+    }
+
     IEnumerator LoadCatalog(int kind)
     {
-        assetStatus.text = "Loading...";
+        AssetState("Loading " + (kind == 0 ? "textures" : kind == 1 ? "models" : "Sketchfab") + " from the network...", false);
         var list = new List<AssetItem>();
         if (kind == 2)
         {
@@ -234,10 +244,10 @@ public partial class UI
             using (var req = UnityWebRequest.Get(url))
             {
                 yield return req.SendWebRequest();
-                if (req.result != UnityWebRequest.Result.Success) { assetStatus.text = "Sketchfab search failed (HTTP " + req.responseCode + "). Showing cached items."; yield break; }
+                if (req.result != UnityWebRequest.Result.Success) { AssetState("Sketchfab search failed: HTTP " + req.responseCode + " " + req.error + ". Showing cached items.", true); yield break; }
                 S2Page pg = null;
                 try { pg = JsonUtility.FromJson<S2Page>(req.downloadHandler.text); } catch { }
-                if (pg == null || pg.results == null) { assetStatus.text = "Could not read Sketchfab results."; yield break; }
+                if (pg == null || pg.results == null) { AssetState("Sketchfab replied but the results could not be read (" + req.downloadHandler.text.Length + " bytes).", true); yield break; }
                 foreach (var m in pg.results)
                 {
                     string th = "";
@@ -253,7 +263,8 @@ public partial class UI
             }
             assetItems = list;
             AssetCache.Save(2, list);
-            assetStatus.text = "";
+            if (list.Count == 0) AssetState("Sketchfab returned no models for this search.", true);
+            else AssetState(list.Count + " models", false);
             RefreshAssets();
             yield break;
         }
@@ -262,7 +273,7 @@ public partial class UI
             using (var req = UnityWebRequest.Get("https://api.polyhaven.com/assets?t=textures"))
             {
                 yield return req.SendWebRequest();
-                if (req.result != UnityWebRequest.Result.Success) { assetStatus.text = "Offline. Showing cached items."; yield break; }
+                if (req.result != UnityWebRequest.Result.Success) { AssetState("Poly Haven failed: HTTP " + req.responseCode + " " + req.error + ". Showing cached items.", true); yield break; }
                 var txt = req.downloadHandler.text;
                 foreach (Match m in Regex.Matches(txt, "\"([a-z0-9_]+)\":\\{\"type\":1,.*?\"name\":\"([^\"]+)\""))
                 {
@@ -277,10 +288,10 @@ public partial class UI
             using (var req = UnityWebRequest.Get("https://grab3d.com/api/v1/models.json"))
             {
                 yield return req.SendWebRequest();
-                if (req.result != UnityWebRequest.Result.Success) { assetStatus.text = "Offline. Showing cached items."; yield break; }
+                if (req.result != UnityWebRequest.Result.Success) { AssetState("grab3d failed: HTTP " + req.responseCode + " " + req.error + ". Showing cached items.", true); yield break; }
                 G3Doc doc = null;
                 try { doc = JsonUtility.FromJson<G3Doc>(req.downloadHandler.text); } catch { }
-                if (doc == null || doc.models == null) { assetStatus.text = "Could not read the model list."; yield break; }
+                if (doc == null || doc.models == null) { AssetState("grab3d replied but the list could not be read (" + req.downloadHandler.text.Length + " bytes).", true); yield break; }
                 foreach (var m in doc.models)
                 {
                     if (m.tier != "lightweight" || m.files == null) continue;
@@ -301,7 +312,8 @@ public partial class UI
         foreach (var a in list) if (old.ContainsKey(a.id) && old[a.id].size > 0 && a.size == 0) { a.size = old[a.id].size; a.url = old[a.id].url; }
         assetItems = list;
         AssetCache.Save(kind, list);
-        assetStatus.text = "";
+        if (list.Count == 0) AssetState("The server answered but returned no items. Retry, or check the connection.", true);
+        else AssetState(list.Count + " items", false);
         RefreshAssets();
     }
 
@@ -379,7 +391,7 @@ public partial class UI
         int per = cols * rows;
         int maxPage = Mathf.Max(0, (assetItems.Count - 1) / per);
         assetPageIdx = Mathf.Clamp(assetPageIdx, 0, maxPage);
-        if (assetItems.Count == 0) { Label(assetGrid, assetKind == 0 ? "Loading textures from Poly Haven..." : assetKind == 1 ? "Loading models from grab3d..." : "Search Sketchfab above, or wait for the top models to load...", 22, TextDim, Vector2.zero, new Vector2(800f, 40f)); return; }
+        if (assetItems.Count == 0) { Label(assetGrid, assetStatus != null && assetStatus.text.Length > 0 ? assetStatus.text : "Nothing loaded yet.", 22, TextDim, Vector2.zero, new Vector2(1100f, 40f)); return; }
         for (int i = 0; i < per; i++)
         {
             int idx = assetPageIdx * per + i;
