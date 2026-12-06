@@ -130,7 +130,7 @@ public static class Io
     {
         try
         {
-            var gltf = new GltfImport();
+            var gltf = Application.isPlaying ? new GltfImport() : new GltfImport(null, new UninterruptedDeferAgent());
             var uri = new Uri("file://" + Path.GetDirectoryName(path) + "/");
             bool loaded = await gltf.Load(File.ReadAllBytes(path), uri);
             if (!loaded) return "Could not read that GLB";
@@ -142,6 +142,15 @@ public static class Io
             n.kind = "imported";
             var r = holder.GetComponentInChildren<MeshRenderer>();
             if (r != null) { n.rend = r; n.mat = r.material; }
+            // bring any model (skinned ones included) to about 2 units tall and stand it on the grid
+            Bounds nb = RigView.ModelBounds(holder);
+            float ext = Mathf.Max(nb.size.x, Mathf.Max(nb.size.y, nb.size.z));
+            if (ext > 0.0001f)
+            {
+                holder.transform.localScale = holder.transform.localScale * (2f / ext);
+                var nb2 = RigView.ModelBounds(holder);
+                holder.transform.position += new Vector3(-nb2.center.x, -nb2.min.y, -nb2.center.z);
+            }
             App.I.nodes.Add(n);
             App.I.Select(n);
             var rig = RigView.Attach(holder);
