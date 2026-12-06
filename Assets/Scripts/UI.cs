@@ -92,41 +92,11 @@ public class UI : MonoBehaviour
             if (show)
             {
                 pillLabel.text = n.kind;
-                var cam3 = App.I.cam;
-                var rend = n.GetComponent<Renderer>();
-                float topY = rend != null ? rend.bounds.max.y : n.transform.position.y + 0.5f;
-                var sp = cam3.WorldToScreenPoint(new Vector3(n.transform.position.x, topY, n.transform.position.z));
-                sp.y += 46f;    // clear above the object's top edge
-                if (rend != null)
-                {
-                    // highest point the object covers on screen, so the gap is the gap
-                    var b = rend.bounds;
-                    float topScreen = sp.y - 46f;
-                    for (int i = 0; i < 8; i++)
-                    {
-                        var c = new Vector3((i & 1) == 0 ? b.min.x : b.max.x, (i & 2) == 0 ? b.min.y : b.max.y, (i & 4) == 0 ? b.min.z : b.max.z);
-                        var cp = cam3.WorldToScreenPoint(c);
-                        if (cp.z > 0f && cp.y > topScreen) topScreen = cp.y;
-                    }
-                    sp.y = topScreen + 46f;
-                    // sit clear of the Y shaft: the pill starts just right of the object
-                    var edge = cam3.WorldToScreenPoint(new Vector3(b.max.x, topY, n.transform.position.z));
-                    sp.x = edge.x + 12f + 95f;
-                }
-                else sp.x += 117f;
-                if (sp.z > 0f)
-                {
-                    // keep the whole pill inside the 3D viewport rect
-                    var vr = cam3.pixelRect;
-                    sp.x = Mathf.Clamp(sp.x, vr.xMin + 105f, vr.xMax - 105f);
-                    sp.y = Mathf.Clamp(sp.y, vr.yMin + 26f, vr.yMax - 26f);
-                    Vector2 local;
-                    var uiCam = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
-                    if (RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)canvas.transform, sp, uiCam, out local))
-                    {
-                        pill.anchoredPosition = local;
-                    }
-                }
+                // fixed chip at the bottom centre of the viewport, as in the reference:
+                // it never follows the object and never sits over the bar
+                float half = ((RectTransform)canvas.transform).rect.width * 0.5f;
+                float cx = Mathf.Clamp(30f, -half + 105f, half - 105f);
+                pill.anchoredPosition = new Vector2(cx, -219f);
             }
         }
     }
@@ -499,10 +469,13 @@ public class UI : MonoBehaviour
         projectLabel = Label(editorPage.transform, "", 17, TextDim, new Vector2(0f, 316f), new Vector2(700f, 26f));
         projectLabel.gameObject.SetActive(false);
 
-        IconBtn(editorPage.transform, new Vector2(-748f, 302f), 44f, "home", ShowStart);
-        IconBtn(editorPage.transform, new Vector2(642f, 302f), 44f, "refresh", () => { App.I.FitToNodes(); Toast("View reset"); });
-        IconBtn(editorPage.transform, new Vector2(702f, 302f), 44f, "share", ExportGlb);
-        IconBtn(editorPage.transform, new Vector2(748f, 210f), 48f, "menu", ToggleListSheet, false, 14);
+        var refreshDisc = RoundPanel(editorPage.transform, new Vector2(675f, 318f), new Vector2(44f, 44f), new Color(0.475f, 0.475f, 0.475f, 1f), 22);
+        refreshDisc.raycastTarget = false;
+        IconBtn(editorPage.transform, new Vector2(675f, 318f), 44f, "refresh", () => { App.I.FitToNodes(); Toast("View reset"); });
+        IconBtn(editorPage.transform, new Vector2(715f, 318f), 40f, "share", ExportGlb);
+        var menuTile = RoundPanel(editorPage.transform, new Vector2(760f, 225f), new Vector2(79f, 71f), new Color(0.125f, 0.125f, 0.125f, 1f), 15);
+        menuTile.raycastTarget = false;
+        IconBtn(editorPage.transform, new Vector2(760f, 225f), 48f, "menu", ToggleListSheet, false, 29);
 
         // left rail: 57 gutter then a 78 icon column, anchored to the left edge so the
         // column stays on screen instead of sliding off it
@@ -520,17 +493,19 @@ public class UI : MonoBehaviour
         railIcons = new List<Image>();
         for (int i = 0; i < 4; i++)
         {
-            var block = RoundPanel(rail.transform, new Vector2(0f, 173f - i * 80f), new Vector2(78f, 77f), new Color(0f, 0f, 0f, 0f), 13);
+            var block = RoundPanel(rail.transform, new Vector2(0f, 183f - i * 78f), new Vector2(78f, 77f), new Color(0f, 0f, 0f, 0f), 13);
             var b = block.gameObject.AddComponent<Button>();
             b.targetGraphic = block;
             block.gameObject.AddComponent<PressFx>();
             // the pack's mode glyphs are already tan, so they are never tinted
-            var ic = Glyph(block.transform, modeIcons[i], Vector2.zero, 40f, Color.white);
+            var ic = Glyph(block.transform, modeIcons[i], Vector2.zero, 33f, Color.white);
             ic.raycastTarget = false;
             int idx = i;
             b.onClick.AddListener(() => App.I.SetSelectMode(idx));
             railIcons.Add(ic);
         }
+        // home sits at the top of the rail column, as in the reference
+        IconBtn(rail.transform, new Vector2(0f, 305f), 38f, "home", ShowStart);
 
         undoBtn = IconBtn(editorPage.transform, new Vector2(-706f, -218f), 44f, "undo", Undo, false, 12);
         redoBtn = IconBtn(editorPage.transform, new Vector2(-654f, -218f), 44f, "redo", Redo, false, 12);
@@ -543,9 +518,9 @@ public class UI : MonoBehaviour
 
         // bottom toolbar
         var bar = RoundPanel(editorPage.transform, new Vector2(0f, -310f), new Vector2(1600f, 100f), new Color(0.122f, 0.122f, 0.122f, 1f), 0);
-        var backTile = RoundPanel(bar.transform, new Vector2(-690f, 0f), new Vector2(78f, 78f), new Color(0.169f, 0.169f, 0.169f, 1f), 18);
+        var backTile = RoundPanel(bar.transform, new Vector2(-696f, 0f), new Vector2(62f, 81f), new Color(0.173f, 0.173f, 0.173f, 1f), 7);
         backTile.raycastTarget = false;
-        IconBtn(bar.transform, new Vector2(-690f, 0f), 81f, "chevron", ShowStart, false, 7);
+        IconBtn(bar.transform, new Vector2(-696f, 0f), 60f, "chevron", ShowStart, false, 29);
         var vp = Rect(bar.transform, "Viewport", new Vector2(56f, 0f), new Vector2(1480f, 100f));
         var sr = vp.gameObject.AddComponent<ScrollRect>();
         var content = Rect(vp, "Content", Vector2.zero, new Vector2(1480f, 100f));
@@ -583,7 +558,7 @@ public class UI : MonoBehaviour
         content.anchoredPosition = Vector2.zero;
         sr.horizontalNormalizedPosition = 0f;
 
-        toastText = Label(editorPage.transform, "", 19, new Color(Ink.r, Ink.g, Ink.b, 0f), new Vector2(0f, -236f), new Vector2(900f, 30f));
+        toastText = Label(editorPage.transform, "", 19, new Color(Ink.r, Ink.g, Ink.b, 0f), new Vector2(0f, -170f), new Vector2(900f, 30f));
     }
 
     public void RefreshSelection()
