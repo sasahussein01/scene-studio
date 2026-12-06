@@ -91,7 +91,8 @@ public class UI : MonoBehaviour
             if (pill.gameObject.activeSelf != show) pill.gameObject.SetActive(show);
             if (show)
             {
-                pillLabel.text = n.kind;
+                var kindName = string.IsNullOrEmpty(n.kind) ? "" : char.ToUpper(n.kind[0]) + n.kind.Substring(1);
+                pillLabel.text = kindName;
                 // fixed chip at the bottom centre of the viewport, as in the reference:
                 // it never follows the object and never sits over the bar
                 float half = ((RectTransform)canvas.transform).rect.width * 0.5f;
@@ -514,7 +515,7 @@ public class UI : MonoBehaviour
 
         // selected-object pill, follows the object
         pill = Rect(editorPage.transform, "Pill", Vector2.zero, new Vector2(190f, 40f));
-        Glyph(pill, "pencil", new Vector2(-58f, 0f), 22f, new Color(0.725f, 0.725f, 0.725f, 1f));
+        Glyph(pill, "pencil", new Vector2(-58f, 0f), 26f, new Color(0.80f, 0.80f, 0.80f, 1f));
         pillLabel = Label(pill, "Cube", 23, new Color(0.725f, 0.725f, 0.725f, 1f), new Vector2(12f, 0f), new Vector2(140f, 30f));
         pill.gameObject.SetActive(false);
 
@@ -531,12 +532,12 @@ public class UI : MonoBehaviour
         sr.content = content; sr.horizontal = true; sr.vertical = false; sr.viewport = vp;
         vp.gameObject.AddComponent<RectMask2D>();
 
-        string[] tools = { "Add", "Move", "Rotate", "Scale", "Material", "Smoothing", "Copy", "Hide", "Delete", "Group", "Pivot", "Export" };
-        string[] icons = { "segments", "move", "rotate", "scale", "material", "segments", "copy", "hide", "delete", "group", "pivot", "export" };
+        string[] tools = { "Move", "Rotate", "Scale", "Material", "Smoothing", "Copy", "Hide", "Delete", "Group", "Segments", "Pivot", "Rigging", "Add", "Export" };
+        string[] icons = { "move", "rotate", "scale", "material", "segments", "copy", "hide", "delete", "group", "segments", "pivot", "rigging", "segments", "export" };
         for (int i = 0; i < tools.Length; i++)
         {
             var name = tools[i];
-            var item = Rect(content, name, new Vector2(62f + i * 125f, 0f), new Vector2(125f, 100f));
+            var item = Rect(content, name, new Vector2(97f + i * 124.7f, 0f), new Vector2(124f, 100f));
             item.anchorMin = new Vector2(0f, 0.5f);
             item.anchorMax = new Vector2(0f, 0.5f);
             var bg = item.gameObject.AddComponent<Image>();
@@ -550,13 +551,13 @@ public class UI : MonoBehaviour
                 ic = null;
             }
             else ic = Glyph(item, icons[i], new Vector2(0f, 16f), 37f, Ink);
-            var tl = Label(item, name, 19, TextDim, new Vector2(0f, -30f), new Vector2(125f, 24f));
+            var tl = Label(item, name, 19, TextDim, new Vector2(0f, -30f), new Vector2(132f, 24f));
             b.onClick.AddListener(() => Tool(name));
             toolButtons.Add(b);
             toolIcons.Add(ic);
             toolLabels.Add(tl);
         }
-        content.sizeDelta = new Vector2(tools.Length * 125f + 40f, 100f);
+        content.sizeDelta = new Vector2(97f + tools.Length * 124.7f + 30f, 100f);
         content.anchoredPosition = Vector2.zero;
         sr.horizontalNormalizedPosition = 0f;
 
@@ -809,47 +810,48 @@ public class UI : MonoBehaviour
     // ---------- material sheet ----------
     void BuildMaterialSheet()
     {
-        var img = RoundPanel(editorPage.transform, new Vector2(0f, -180f), new Vector2(1600f, 360f), new Color(0.11f, 0.11f, 0.11f, 1f), 0);
+        var img = RoundPanel(editorPage.transform, new Vector2(0f, -221.5f), new Vector2(1600f, 277f), new Color(0.122f, 0.122f, 0.122f, 1f), 0);
         matSheet = img.gameObject;
+        img.transform.SetAsLastSibling();
 
-        var plusTile = Panel(matSheet.transform, new Vector2(-716f, 40f), new Vector2(84f, 84f), new Color(0f, 0f, 0f, 0f));
+        var plusTile = Panel(matSheet.transform, new Vector2(-649f, 51.5f), new Vector2(127f, 150f), new Color(0f, 0f, 0f, 0f));
         plusTile.sprite = Dashed();
         plusTile.type = Image.Type.Simple;
         plusTile.color = new Color(0.55f, 0.55f, 0.55f, 1f);
         var pb = plusTile.gameObject.AddComponent<Button>();
         pb.targetGraphic = plusTile;
         pb.onClick.AddListener(() => Toast("New material slots come with the material library"));
-        Glyph(plusTile.transform, "plus", Vector2.zero, 26f, TextDim);
+        Glyph(plusTile.transform, "plus", Vector2.zero, 40f, TextDim);
 
         // two circular swatches: Material (active) and Default
         string[] swNames = { "Material", "Default" };
         for (int i = 0; i < 2; i++)
         {
-            float x = -560f + i * 130f;
-            var circ = Rect(matSheet.transform, "Swatch", new Vector2(x, 54f), new Vector2(62f, 62f));
+            float x = -484f + i * 169f;
+            var circ = Rect(matSheet.transform, "Swatch", new Vector2(x, 68.5f), new Vector2(67f, 67f));
             var ci = circ.gameObject.AddComponent<Image>();
-            ci.sprite = Round(31);
+            ci.sprite = Round(34);
             ci.color = i == 0 ? new Color(0.72f, 0.74f, 0.78f) : new Color(0.9f, 0.9f, 0.92f);
             var cb2 = circ.gameObject.AddComponent<Button>();
             cb2.targetGraphic = ci;
             var idx = i;
             cb2.onClick.AddListener(() => { if (idx == 0 && matTarget != null) Toast("Material slot"); });
-            Label(matSheet.transform, swNames[i], 14, i == 0 ? Ink : TextDim, new Vector2(x, 8f), new Vector2(120f, 20f));
+            Label(matSheet.transform, swNames[i], 16, i == 0 ? Ink : TextDim, new Vector2(x, 1.5f), new Vector2(140f, 22f));
             if (i == 0)
             {
-                var ul = Panel(matSheet.transform, new Vector2(x, -6f), new Vector2(58f, 2f), Accent);
+                var ul = Panel(matSheet.transform, new Vector2(x, -14f), new Vector2(153f, 2f), Accent);
                 ul.raycastTarget = false;
             }
         }
 
         // property row
-        string[] cols = { "Color", "Texture", "Reflection", "Transpar...", "Normal...", "Reflectio...", "Pixel Ble...", "Cull", "Rename" };
+        string[] cols = { "Color", "Texture", "Reflection", "Transpar...", "Normal ...", "Reflectio...", "Pixel Ble...", "Cull", "Rename" };
         for (int i = 0; i < cols.Length; i++)
         {
-            float x = -380f + i * 130f;
+            float x = -587f + i * 124.7f;
             bool live = i <= 3;
-            var cell = RoundPanel(matSheet.transform, new Vector2(x, -40f), new Vector2(120f, 120f), live ? Panel3 : new Color(0.13f, 0.13f, 0.13f, 1f), 12);
-            Label(cell.transform, cols[i], 12, live ? TextDim : Dim, new Vector2(0f, -42f), new Vector2(130f, 18f));
+            var cell = RoundPanel(matSheet.transform, new Vector2(x, -81.5f), new Vector2(118f, 96f), new Color(0f, 0f, 0f, 0f), 12);
+            Label(cell.transform, cols[i], 13, TextDim, new Vector2(0f, -30f), new Vector2(126f, 18f));
             if (i == 0)
             {
                 colorSwatch = Panel(cell.transform, new Vector2(0f, 8f), new Vector2(46f, 46f), new Color(0.72f, 0.74f, 0.78f));
@@ -864,29 +866,28 @@ public class UI : MonoBehaviour
                 tbtn.targetGraphic = texSwatch;
                 tbtn.onClick.AddListener(() => OpenFileSheet("img"));
             }
-            else if (i == 2)
+            else if (i == 2 || i == 3)
             {
-                metalSlider = Slider(cell.transform, new Vector2(0f, 6f), new Vector2(104f, 26f), 0f, 1f, 0.45f, v => { if (matTarget != null) matTarget.mat.SetFloat("_Glossiness", v); });
+                Label(cell.transform, i == 2 ? "0" : "1", 26, Ink, new Vector2(0f, 16f), new Vector2(118f, 34f));
             }
-            else if (i == 3)
+            else if (i == 4 || i == 5)
             {
-                alphaSlider = Slider(cell.transform, new Vector2(0f, 6f), new Vector2(104f, 26f), 0.05f, 1f, 1f, v => SetAlpha(v));
+                Panel(cell.transform, new Vector2(0f, 16f), new Vector2(40f, 40f), new Color(0.72f, 0.74f, 0.78f));
             }
-            else if (i == 4 || i == 5 || i == 6)
+            else if (i == 6)
             {
-                Label(cell.transform, "-", 18, Dim, new Vector2(0f, 6f), new Vector2(120f, 26f));
+                Label(cell.transform, "True", 22, Ink, new Vector2(0f, 16f), new Vector2(118f, 30f));
             }
             else if (i == 7)
             {
-                Label(cell.transform, "Off", 16, Dim, new Vector2(0f, 6f), new Vector2(120f, 26f));
+                Label(cell.transform, "Auto", 22, Ink, new Vector2(0f, 16f), new Vector2(118f, 30f));
             }
             else
             {
-                Label(cell.transform, "name", 16, Dim, new Vector2(0f, 6f), new Vector2(120f, 26f));
+                Glyph(cell.transform, "pencil", new Vector2(0f, 16f), 34f, Ink);
             }
         }
 
-        Btn(matSheet.transform, "Done", new Vector2(716f, 150f), new Vector2(90f, 34f), Panel3, () => SheetSet(matSheet, false), 15, null, 10);
         matSheet.SetActive(false);
     }
 
