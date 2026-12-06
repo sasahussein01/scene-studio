@@ -49,6 +49,11 @@ public class App : MonoBehaviour
     public Node selected;
     public int mode;
     public float yaw = 35f, pitch = 26f, dist = 13f;
+    public bool pivotLocal;
+    public int selectMode;          // 0 object, 1 face, 2 edge, 3 vertex
+    public int[] elemIdx;
+    Transform elemMark;
+    Transform outline;
     public Vector3 target = Vector3.zero;
     public string projectName = "Untitled";
     public string projectId = "untitled";
@@ -164,7 +169,8 @@ public class App : MonoBehaviour
         mesh.SetIndices(idx.ToArray(), MeshTopology.Lines, 0);
         mesh.RecalculateBounds();
         mf.sharedMesh = mesh;
-        var mat = new Material(Shader.Find("Sprites/Default"));
+        var gridSrc = Resources.Load<Material>("Materials/MatGrid");
+        var mat = gridSrc != null ? new Material(gridSrc) : new Material(Shader.Find("Sprites/Default"));
         mat.color = Color.white;
         mr.sharedMaterial = mat;
         mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -223,7 +229,7 @@ public class App : MonoBehaviour
                 if (Gizmo3D.Dragging) { Gizmo3D.Drag(t.position); return; }
                 if (OverUI(t.fingerId)) return;
                 var d = t.position - t0;
-                if (d.magnitude > 8f) { dragged = true; yaw -= d.x * 0.25f; pitch = Mathf.Clamp(pitch + d.y * 0.2f, -20f, 85f); t0 = t.position; }
+                if (d.magnitude > 8f) { dragged = true; yaw += d.x * 0.25f; pitch = Mathf.Clamp(pitch - d.y * 0.2f, -20f, 85f); t0 = t.position; }
             }
             else if (t.phase == TouchPhase.Ended || t.phase == TouchPhase.Canceled)
             {
@@ -242,7 +248,7 @@ public class App : MonoBehaviour
         {
             if (Gizmo3D.Dragging) { Gizmo3D.Drag(Input.mousePosition); return; }
             var d = (Vector2)Input.mousePosition - t0;
-            if (d.magnitude > 10f) { dragged = true; yaw -= d.x * 0.25f; pitch = Mathf.Clamp(pitch + d.y * 0.2f, -20f, 85f); t0 = Input.mousePosition; }
+            if (d.magnitude > 10f) { dragged = true; yaw += d.x * 0.25f; pitch = Mathf.Clamp(pitch - d.y * 0.2f, -20f, 85f); t0 = Input.mousePosition; }
         }
         else if (Input.GetMouseButtonUp(0))
         {
@@ -255,14 +261,239 @@ public class App : MonoBehaviour
     {
         var ray = cam.ScreenPointToRay(screen);
         RaycastHit hit;
-        if (Physics.Raycast(ray, out hit, 800f, ~(1 << 8)))
-            Select(hit.collider.GetComponentInParent<Node>());
-        else Select(null);
+        if (!Physics.Raycast(ray, out hit, 800f, ~(1 << 8)))
+        {
+            ClearElement();
+            Select(null);
+            return;
+        }
+        var n = hit.collider.GetComponentInParent<Node>();
+        if (n == null) { ClearElement(); Select(null); return; }
+        Select(n);
+        if (selectMode == 0) { ClearElement(); return; }
+        PickElement(n, hit);
+    }
+
+    public void SetSelectMode(int m)
+    {
+        selectMode = m;
+        ClearElement();
+        Gizmo3D.Rebuild();
+        if (UI.I != null) UI.I.RefreshRail();
+    }
+
+    public void ClearElement()
+    {
+        elemIdx = null;
+        if (elemMark != null) { Destroy(elemMark.gameObject); elemMark = null; }
+    }
+
+    void PickElement(Node n, RaycastHit hit)
+    {
+        var mf = n.GetComponent<MeshFilter>();
+        if (mf == null || mf.sharedMesh == null) return;
+        var mesh = mf.sharedMesh;
+        var tris = mesh.triangles;
+        var verts = mesh.vertices;
+        int tri = hit.triangleIndex;
+        if (tri < 0 || tri * 3 + 2 >= tris.Length) return;
+        int a = tris[tri * 3], b = tris[tri * 3 + 1], c = tris[tri * 3 + 2];
+        var p = n.transform.InverseTransformPoint(hit.point);
+
+        if (selectMode == 1)
+        {
+            elemIdx = new[] { a, b, c };
+        }
+        else if (selectMode == 2)
+        {
+            float d0 = DistToSeg(p, verts[a], verts[b]);
+            float d1 = DistToSeg(p, verts[b], verts[c]);
+            float d2 = DistToSeg(p, verts[c], verts[a]);
+            if (d0 <= d1 && d0 <= d2) elemIdx = new[] { a, b };
+            else if (d1 <= d2) elemIdx = new[] { b, c };
+            else elemIdx = new[] { c, a };
+        }
+        else
+        {
+            float da = (p - verts[a]).sqrMagnitude, db = (p - verts[b]).sqrMagnitude, dc = (p - verts[c]).sqrMagnitude;
+            int best = da <= db && da <= dc ? a : (db <= dc ? b : c);
+            elemIdx = new[] { best };
+        }
+        BuildMark(mesh, verts);
+        Gizmo3D.Rebuild();
+    }
+
+    static float DistToSeg(Vector3 p, Vector3 a, Vector3 b)
+    {
+        var ab = b - a;
+        float t = Mathf.Clamp01(Vector3.Dot(p - a, ab) / Mathf.Max(ab.sqrMagnitude, 1e-5f));
+        return (p - (a + ab * t)).magnitude;
+    }
+
+    void BuildMark(Mesh mesh, Vector3[] verts)
+    {
+        if (elemMark != null) { Destroy(elemMark.gameObject); elemMark = null; }
+        if (elemIdx == null || selected == null) return;
+        var src = Resources.Load<Material>("Materials/MatOutline");
+        var mat = src != null ? new Material(src) : new Material(Shader.Find("Standard"));
+        mat.color = new Color(0.851f, 0.627f, 0.357f);
+
+        if (selectMode == 1)
+        {
+            var go = new GameObject("FaceMark");
+            go.transform.SetParent(selected.transform, false);
+            var m = new Mesh();
+            var vs = new Vector3[elemIdx.Length];
+            for (int i = 0; i < elemIdx.Length; i++) vs[i] = verts[elemIdx[i]] + mesh.normals[elemIdx[i]] * 0.004f;
+            m.vertices = vs;
+            m.triangles = new[] { 0, 1, 2 };
+            m.RecalculateNormals();
+            m.RecalculateBounds();
+            go.AddComponent<MeshFilter>().sharedMesh = m;
+            go.AddComponent<MeshRenderer>().sharedMaterial = mat;
+            elemMark = go.transform;
+        }
+        else
+        {
+            var go = new GameObject("ElemMark");
+            go.transform.SetParent(selected.transform, false);
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterial = mat;
+            var mf = go.AddComponent<MeshFilter>();
+            mf.sharedMesh = Prims.Build("cube", 1);
+            var center = Vector3.zero;
+            foreach (var i in elemIdx) center += verts[i];
+            center /= elemIdx.Length;
+            go.transform.localPosition = center;
+            float s = 0.06f;
+            if (elemIdx.Length == 2)
+            {
+                var d = (verts[elemIdx[0]] - verts[elemIdx[1]]).magnitude;
+                go.transform.localScale = new Vector3(s, s, Mathf.Max(d, s));
+                go.transform.localRotation = Quaternion.LookRotation(verts[elemIdx[0]] - verts[elemIdx[1]]);
+            }
+            else go.transform.localScale = Vector3.one * s;
+            elemMark = go.transform;
+        }
+    }
+
+    public Vector3 ElementPivot()
+    {
+        if (selected == null) return Vector3.zero;
+        if (elemIdx == null || elemIdx.Length == 0) return selected.transform.position;
+        var mf = selected.GetComponent<MeshFilter>();
+        if (mf == null || mf.sharedMesh == null) return selected.transform.position;
+        var vs = mf.sharedMesh.vertices;
+        var c = Vector3.zero;
+        foreach (var i in elemIdx) c += vs[i];
+        c /= elemIdx.Length;
+        return selected.transform.TransformPoint(c);
+    }
+
+    void ApplyVerts(Mesh m, Vector3[] vs)
+    {
+        m.vertices = vs;
+        m.RecalculateNormals();
+        m.RecalculateBounds();
+        var mc = selected.GetComponent<MeshCollider>();
+        if (mc != null) mc.sharedMesh = m;
+        if (elemMark != null && selectMode == 1)
+        {
+            var mf = elemMark.GetComponent<MeshFilter>();
+            if (mf != null && mf.sharedMesh != null)
+            {
+                var normals = m.normals;
+                var markVerts = new Vector3[elemIdx.Length];
+                for (int i = 0; i < elemIdx.Length; i++) markVerts[i] = vs[elemIdx[i]] + normals[elemIdx[i]] * 0.004f;
+                mf.sharedMesh.vertices = markVerts;
+                mf.sharedMesh.RecalculateBounds();
+            }
+        }
+        else if (elemMark != null)
+        {
+            var c = Vector3.zero;
+            foreach (var i in elemIdx) c += vs[i];
+            elemMark.localPosition = c / elemIdx.Length;
+        }
+    }
+
+    public void ElementMove(Vector3 worldDelta)
+    {
+        if (selected == null || elemIdx == null) return;
+        var mf = selected.GetComponent<MeshFilter>();
+        if (mf == null || mf.sharedMesh == null) return;
+        var m = mf.sharedMesh;
+        var vs = m.vertices;
+        var local = selected.transform.InverseTransformVector(worldDelta);
+        foreach (var i in elemIdx) vs[i] += local;
+        ApplyVerts(m, vs);
+    }
+
+    public void ElementScale(Vector3 axisWorld, float f)
+    {
+        if (selected == null || elemIdx == null) return;
+        var mf = selected.GetComponent<MeshFilter>();
+        if (mf == null || mf.sharedMesh == null) return;
+        var m = mf.sharedMesh;
+        var vs = m.vertices;
+        var pivot = selected.transform.InverseTransformPoint(ElementPivot());
+        var axis = selected.transform.InverseTransformDirection(axisWorld.normalized);
+        foreach (var i in elemIdx)
+        {
+            var rel = vs[i] - pivot;
+            float along = Vector3.Dot(rel, axis);
+            vs[i] = vs[i] + axis * (along * (f - 1f));
+        }
+        ApplyVerts(m, vs);
+    }
+
+    public void ElementRotate(Vector3 axisWorld, float deg)
+    {
+        if (selected == null || elemIdx == null) return;
+        var mf = selected.GetComponent<MeshFilter>();
+        if (mf == null || mf.sharedMesh == null) return;
+        var m = mf.sharedMesh;
+        var vs = m.vertices;
+        var pivot = selected.transform.InverseTransformPoint(ElementPivot());
+        var axis = selected.transform.InverseTransformDirection(axisWorld.normalized);
+        var q = Quaternion.AngleAxis(deg, axis);
+        foreach (var i in elemIdx) vs[i] = pivot + q * (vs[i] - pivot);
+        ApplyVerts(m, vs);
+    }
+
+    public void TogglePivot()
+    {
+        pivotLocal = !pivotLocal;
+        Gizmo3D.Rebuild();
+        if (UI.I != null) UI.I.Toast(pivotLocal ? "Pivot: local axes" : "Pivot: world axes");
+    }
+
+    // Tan rim on the selected object.
+    void UpdateOutline(Node n)
+    {
+        if (outline != null) { Destroy(outline.gameObject); outline = null; }
+        if (n == null) return;
+        var mf = n.GetComponent<MeshFilter>();
+        if (mf == null || mf.sharedMesh == null) return;
+        var go = new GameObject("SelectionOutline");
+        go.transform.SetParent(n.transform, false);
+        go.transform.localScale = Vector3.one * 1.035f;
+        go.AddComponent<MeshFilter>().sharedMesh = mf.sharedMesh;
+        var r = go.AddComponent<MeshRenderer>();
+        var src = Resources.Load<Material>("Materials/MatOutline");
+        var m = src != null ? new Material(src) : new Material(Shader.Find("SceneStudio/Outline"));
+        m.color = new Color(0.851f, 0.627f, 0.357f);
+        r.sharedMaterial = m;
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        r.receiveShadows = false;
+        outline = go.transform;
     }
 
     public void Select(Node n)
     {
+        if (n != selected) ClearElement();
         selected = n;
+        UpdateOutline(n);
         UI.I.RefreshSelection();
         Gizmo3D.Rebuild();
     }
@@ -283,7 +514,8 @@ public class App : MonoBehaviour
         n.kind = kind;
         n.segs = Prims.DefaultSegs(kind);
         n.rend = go.GetComponentInChildren<MeshRenderer>();
-        n.mat = new Material(Shader.Find("Standard"));
+        var srcMat = Resources.Load<Material>("Materials/MatDefault");
+        n.mat = srcMat != null ? new Material(srcMat) : new Material(Shader.Find("Standard"));
         n.mat.color = n.color;
         n.mat.SetFloat("_Glossiness", 0.45f);
         n.rend.sharedMaterial = n.mat;
