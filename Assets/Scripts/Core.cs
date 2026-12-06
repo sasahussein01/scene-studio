@@ -79,6 +79,7 @@ public class App : MonoBehaviour
         var camGo = new GameObject("MainCamera");
         camGo.tag = "MainCamera";
         cam = camGo.AddComponent<Camera>();
+        cam.cullingMask = ~(1 << 9);   // the preview rig lives on its own layer
         cam.clearFlags = CameraClearFlags.SolidColor;
         cam.backgroundColor = new Color(0.20f, 0.20f, 0.20f);   // #333333, the reference viewport tone
         cam.fieldOfView = 45f;
