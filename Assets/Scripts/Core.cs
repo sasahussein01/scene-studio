@@ -120,7 +120,8 @@ public class App : MonoBehaviour
         float hf = 2f * Mathf.Atan(Mathf.Tan(vf * 0.5f) * Mathf.Max(cam.aspect, 0.2f));
         float dv = radius / Mathf.Sin(vf * 0.5f);
         float dh = radius / Mathf.Sin(hf * 0.5f);
-        return Mathf.Max(dv, dh) * 1.12f;
+        // the reference frames frame a fresh object at about a fifth of the view height
+        return Mathf.Max(dv, dh) * 2.2f;
     }
 
     public void FitToNodes()
