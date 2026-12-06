@@ -10,6 +10,16 @@ public class PlayImportRunner : MonoBehaviour
     public static bool Finished, Ok;
     public static string Report = "";
 
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void AutoBoot()
+    {
+        if (!System.IO.File.Exists("/downloads/playimport_run")) return;
+        if (UnityEngine.Object.FindFirstObjectByType<PlayImportRunner>() != null) return;
+        var go = new GameObject("PlayImportRunner");
+        UnityEngine.Object.DontDestroyOnLoad(go);
+        go.AddComponent<PlayImportRunner>();
+    }
+
     void Start()
     {
         StartCoroutine(Go());
@@ -92,6 +102,9 @@ public class PlayImportRunner : MonoBehaviour
         Report = sb.ToString();
         Log(Report);
         Finished = true;
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.Exit(ok ? 0 : 1);
+#endif
     }
 
     static void Shot(Camera cam, string file)
