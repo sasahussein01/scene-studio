@@ -127,8 +127,8 @@ public static class Prims
             for (int j = 0; j < lon; j++)
             {
                 int a = i * row + j, b = a + 1, c = a + row, d = c + 1;
-                t.Add(a); t.Add(c); t.Add(d);
-                t.Add(a); t.Add(d); t.Add(b);
+                t.Add(a); t.Add(b); t.Add(d);
+                t.Add(a); t.Add(d); t.Add(c);
             }
         }
         return Finish(v, n, uv, t);
