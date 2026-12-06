@@ -143,7 +143,7 @@ public partial class UI
             Sketchfab.Token = sfTokenField.text.Trim();
             if (Application.isPlaying) Net.I.StartCoroutine(CheckSfToken());
         }, 18, null, 10);
-        sfShowBtn = Btn(pn.transform, "Show", new Vector2(300f, -4f), new Vector2(90f, 46f), Panel3, () =>
+        sfShowBtn = Btn(pn.transform, "Show", new Vector2(262f, -4f), new Vector2(90f, 46f), Panel3, () =>
         {
             bool hide = sfTokenField.contentType == InputField.ContentType.Password;
             sfTokenField.contentType = hide ? InputField.ContentType.Standard : InputField.ContentType.Password;
