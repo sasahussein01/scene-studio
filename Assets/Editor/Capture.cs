@@ -68,6 +68,13 @@ public static class Capture
         Canvas.ForceUpdateCanvases();
         Shot("editor", cam);
 
+        // rotate mode, to check the arcs and their arrowheads
+        a.SetMode(2);
+        Canvas.ForceUpdateCanvases();
+        Priv(ui, "UpdatePill");
+        Shot("rotate", cam);
+        a.SetMode(1);
+
         a.Add("sphere", new Vector3(1.8f, 0.5f, 0.4f));
         a.Select(a.nodes[1]);
         a.FitToNodes();
