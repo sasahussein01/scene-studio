@@ -1,0 +1,77 @@
+using System.IO;
+using System.Reflection;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.UI;
+
+public static class Capture
+{
+    static object Priv(object o, string m, params object[] args)
+    {
+        return o.GetType().GetMethod(m, BindingFlags.NonPublic | BindingFlags.Instance).Invoke(o, args);
+    }
+
+    public static void Run()
+    {
+        var appGo = new GameObject("App");
+        var app = appGo.AddComponent<App>();
+        typeof(App).GetMethod("Awake", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(app, null);
+        var uiGo = new GameObject("UI");
+        var ui = uiGo.AddComponent<UI>();
+        typeof(UI).GetMethod("Awake", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(ui, null);
+
+        var canvas = Object.FindFirstObjectByType<Canvas>();
+        var cam = App.I.cam;
+        canvas.renderMode = RenderMode.ScreenSpaceCamera;
+        canvas.worldCamera = cam;
+        canvas.planeDistance = 1f;
+
+        Shot("start", cam);
+
+        Priv(ui, "NewProject", (string)null);
+        var a = App.I;
+        a.Add("cube", new Vector3(0f, 0.5f, 0f));
+        var sphere = a.Add("sphere", new Vector3(-2.4f, 0.5f, 0.6f));
+        a.Add("cylinder", new Vector3(2.4f, 0.75f, 0.6f));
+        a.Add("torus", new Vector3(0.2f, 0.35f, 2.6f));
+        a.Add("pyramid", new Vector3(-1.2f, 0.5f, 2.8f));
+        a.Add("plane", new Vector3(1.6f, 0.01f, -2.2f));
+        a.Select(a.nodes[0]);
+        a.SetMode(1);
+        a.dist = 12f;
+        a.pitch = 30f;
+        a.yaw = 35f;
+        a.UpdateCamera();
+        Shot("editor_move", cam);
+
+        a.Select(a.nodes[1]);
+        a.SetMode(2);
+        Shot("editor_rotate", cam);
+
+        a.SetMode(3);
+        Priv(ui, "Tool", "Material");
+        Shot("editor_material", cam);
+
+        Debug.Log("CAPTURE OK");
+        EditorApplication.Exit(0);
+    }
+
+    static void Shot(string name, Camera cam)
+    {
+        Canvas.ForceUpdateCanvases();
+        int w = 1080, h = 1920;
+        var rt = new RenderTexture(w, h, 24);
+        cam.targetTexture = rt;
+        cam.Render();
+        RenderTexture.active = rt;
+        var tex = new Texture2D(w, h, TextureFormat.RGB24, false);
+        tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+        tex.Apply();
+        File.WriteAllBytes("/downloads/ss_" + name + ".png", tex.EncodeToPNG());
+        cam.targetTexture = null;
+        RenderTexture.active = null;
+        Object.DestroyImmediate(tex);
+        rt.Release();
+        Debug.Log("CAPTURE saved " + name);
+    }
+}
