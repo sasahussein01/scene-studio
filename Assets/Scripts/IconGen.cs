@@ -55,12 +55,132 @@ public static class IconGen
                 Ellipse(px, 48, 48, 32, 20, c);
                 Ellipse(px, 48, 48, 14, 8, c);
                 break;
+            case "plus":
+                Line(px, 28, 48, 68, 48, c);
+                Line(px, 48, 28, 48, 68, c);
+                break;
+            case "gear":
+                Ellipse(px, 48, 48, 15, 15, c);
+                for (int i = 0; i < 8; i++)
+                {
+                    float a = i / 8f * Mathf.PI * 2f;
+                    Line(px, 48 + Mathf.RoundToInt(Mathf.Cos(a) * 22), 48 + Mathf.RoundToInt(Mathf.Sin(a) * 22),
+                        48 + Mathf.RoundToInt(Mathf.Cos(a) * 32), 48 + Mathf.RoundToInt(Mathf.Sin(a) * 32), c);
+                }
+                break;
+            case "chevron":
+                Line(px, 38, 32, 58, 48, c);
+                Line(px, 58, 48, 38, 64, c);
+                break;
+            case "chevron_back":
+                Line(px, 58, 32, 38, 48, c);
+                Line(px, 38, 48, 58, 64, c);
+                break;
+            case "square":
+                Box(px, 48, 48, 19, 19, c);
+                break;
+            case "menu":
+                Line(px, 24, 34, 72, 34, c);
+                Line(px, 24, 48, 72, 48, c);
+                Line(px, 24, 62, 72, 62, c);
+                break;
+            case "home":
+                Line(px, 22, 48, 48, 26, c);
+                Line(px, 48, 26, 74, 48, c);
+                Box(px, 48, 58, 15, 12, c);
+                break;
+            case "refresh":
+                Ellipse(px, 48, 48, 25, 25, c);
+                Line(px, 66, 30, 74, 44, c);
+                Line(px, 74, 44, 58, 44, c);
+                break;
+            case "export":
+                Box(px, 48, 40, 20, 13, c);
+                Line(px, 48, 20, 48, 62, c);
+                Line(px, 38, 32, 48, 20, c);
+                Line(px, 58, 32, 48, 20, c);
+                break;
+            case "grid":
+                Box(px, 37, 37, 10, 10, c);
+                Box(px, 59, 37, 10, 10, c);
+                Box(px, 37, 59, 10, 10, c);
+                Box(px, 59, 59, 10, 10, c);
+                break;
+            case "undo":
+                Line(px, 70, 34, 44, 34, c);
+                Line(px, 44, 34, 44, 60, c);
+                Line(px, 36, 42, 44, 34, c);
+                Line(px, 52, 42, 44, 34, c);
+                break;
+            case "redo":
+                Line(px, 26, 34, 52, 34, c);
+                Line(px, 52, 34, 52, 60, c);
+                Line(px, 60, 42, 52, 34, c);
+                Line(px, 44, 42, 52, 34, c);
+                break;
+            case "move":
+                Line(px, 48, 20, 48, 76, c);
+                Line(px, 20, 48, 76, 48, c);
+                Line(px, 40, 28, 48, 20, c); Line(px, 56, 28, 48, 20, c);
+                Line(px, 40, 68, 48, 76, c); Line(px, 56, 68, 48, 76, c);
+                Line(px, 28, 40, 20, 48, c); Line(px, 28, 56, 20, 48, c);
+                Line(px, 68, 40, 76, 48, c); Line(px, 68, 56, 76, 48, c);
+                break;
+            case "rotate":
+                Ellipse(px, 48, 48, 25, 25, c);
+                Line(px, 62, 26, 74, 40, c);
+                Line(px, 74, 40, 58, 42, c);
+                break;
+            case "scale":
+                Box(px, 38, 38, 16, 16, c);
+                Line(px, 52, 52, 74, 74, c);
+                Line(px, 62, 74, 74, 74, c);
+                Line(px, 74, 62, 74, 74, c);
+                break;
+            case "material":
+                Ellipse(px, 48, 48, 27, 27, c);
+                Ellipse(px, 40, 40, 5, 5, c);
+                Ellipse(px, 58, 44, 5, 5, c);
+                Ellipse(px, 46, 60, 5, 5, c);
+                break;
+            case "copy":
+                Box(px, 38, 60, 16, 16, c);
+                Box(px, 58, 38, 16, 16, c);
+                break;
+            case "hide":
+                Ellipse(px, 48, 48, 29, 17, c);
+                Ellipse(px, 48, 48, 9, 9, c);
+                break;
+            case "delete":
+                Line(px, 28, 36, 68, 36, c);
+                Box(px, 48, 56, 14, 16, c);
+                Line(px, 40, 30, 56, 30, c);
+                break;
+            case "group":
+                Box(px, 36, 48, 13, 13, c);
+                Box(px, 60, 48, 13, 13, c);
+                break;
+            case "pivot":
+                Ellipse(px, 48, 48, 9, 9, c);
+                Line(px, 48, 22, 48, 38, c);
+                Line(px, 48, 58, 48, 74, c);
+                Line(px, 22, 48, 38, 48, c);
+                Line(px, 58, 48, 74, 48, c);
+                break;
         }
         var tex = new Texture2D(N, N, TextureFormat.RGBA32, false);
         tex.SetPixels(px);
         tex.Apply();
         tex.filterMode = FilterMode.Bilinear;
         return Sprite.Create(tex, new Rect(0, 0, N, N), new Vector2(0.5f, 0.5f));
+    }
+
+    static void Box(Color[] px, int cx, int cy, int hw, int hh, Color c)
+    {
+        Line(px, cx - hw, cy - hh, cx + hw, cy - hh, c);
+        Line(px, cx + hw, cy - hh, cx + hw, cy + hh, c);
+        Line(px, cx + hw, cy + hh, cx - hw, cy + hh, c);
+        Line(px, cx - hw, cy + hh, cx - hw, cy - hh, c);
     }
 
     static void Iso(Color[] px, int cx, int cy, int hw, int hh, Color c)
