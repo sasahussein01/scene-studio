@@ -159,6 +159,9 @@ public static class Capture
         ui.OpenAssets(1);
         Canvas.ForceUpdateCanvases();
         Shot("models", cam);
+        ui.OpenAssets(2);
+        Canvas.ForceUpdateCanvases();
+        Shot("sketchfab", cam);
 
         Debug.Log("CAPTURE OK");
         EditorApplication.Exit(0);
