@@ -430,7 +430,7 @@ public class UI : MonoBehaviour
         undoStack.Clear();
         redoStack.Clear();
         if (kind != null) App.I.Add(kind, new Vector3(0f, 0.6f, 0f));
-        projectLabel.text = App.I.projectName;
+        if (projectLabel != null) projectLabel.text = App.I.projectName;
         RefreshUndo();
         Toast("New project");
     }
@@ -447,7 +447,7 @@ public class UI : MonoBehaviour
         App.I.ApplyViewport();
         undoStack.Clear();
         redoStack.Clear();
-        projectLabel.text = d.name;
+        if (projectLabel != null) projectLabel.text = d.name;
         RefreshUndo();
         Toast("Opened " + d.name);
     }
@@ -473,7 +473,8 @@ public class UI : MonoBehaviour
         bottomStrip.rectTransform.anchoredPosition = new Vector2(0f, 60f);
         bottomStrip.raycastTarget = false;
 
-        projectLabel = Label(editorPage.transform, "Untitled", 17, TextDim, new Vector2(0f, 316f), new Vector2(700f, 26f));
+        projectLabel = Label(editorPage.transform, "", 17, TextDim, new Vector2(0f, 316f), new Vector2(700f, 26f));
+        projectLabel.gameObject.SetActive(false);
 
         IconBtn(editorPage.transform, new Vector2(-748f, 302f), 44f, "home", ShowStart);
         IconBtn(editorPage.transform, new Vector2(642f, 302f), 44f, "refresh", () => { App.I.FitToNodes(); Toast("View reset"); });
@@ -540,7 +541,7 @@ public class UI : MonoBehaviour
         }
         content.sizeDelta = new Vector2(tools.Length * 152f + 40f, 136f);
 
-        toastText = Label(editorPage.transform, "", 20, new Color(Ink.r, Ink.g, Ink.b, 0f), new Vector2(0f, 196f), new Vector2(900f, 34f));
+        toastText = Label(editorPage.transform, "", 19, new Color(Ink.r, Ink.g, Ink.b, 0f), new Vector2(0f, -292f), new Vector2(900f, 34f));
     }
 
     public void RefreshSelection()
