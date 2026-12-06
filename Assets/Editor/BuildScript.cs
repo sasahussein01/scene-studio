@@ -30,6 +30,10 @@ public class BuildScript
             if (path == null) continue;
             var lower = path.ToLowerInvariant();
             if (!lower.Contains("gltfast") && !lower.Contains("gltf")) continue;
+            // only the shaders that draw a model at runtime; the six Hidden/glTFExport* shaders are
+            // for the exporter and are left out until it ships, because each pinned shader adds a
+            // full 3k-6k variant compile pass per architecture
+            if (lower.Contains("export")) continue;
             var sh = AssetDatabase.LoadAssetAtPath<Shader>(path);
             if (sh == null || have.Contains(sh.name)) continue;
             arr.InsertArrayElementAtIndex(arr.arraySize);
@@ -56,11 +60,11 @@ public class BuildScript
         PlayerSettings.companyName = "Mostafa";
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.Mono2x);
-        PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARMv7 | AndroidArchitecture.ARM64;
+        PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
         PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24;
         PlayerSettings.Android.forceInternetPermission = true;
         PlayerSettings.stripEngineCode = true;
-        PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.Android, ManagedStrippingLevel.Medium);
+        PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.Android, ManagedStrippingLevel.Disabled);
         PlayerSettings.Android.bundleVersionCode = 12;
         PlayerSettings.bundleVersion = "1.4.1";
         EditorUserBuildSettings.androidCreateSymbols = AndroidCreateSymbols.Disabled;
