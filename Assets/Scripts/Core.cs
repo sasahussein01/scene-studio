@@ -137,8 +137,7 @@ public class App : MonoBehaviour
         var b = new Bounds(nodes[0].transform.position, Vector3.zero);
         foreach (var n in nodes)
         {
-            if (n.rend != null) b.Encapsulate(n.rend.bounds);
-            else b.Encapsulate(n.transform.position);
+            b.Encapsulate(RigView.ModelBounds(n.gameObject));
         }
         target = b.center;
         dist = FitRadius(Mathf.Max(b.extents.magnitude, 1.2f));
