@@ -163,6 +163,9 @@ public static class Capture
         Canvas.ForceUpdateCanvases();
         Shot("sketchfab", cam);
 
+        Priv(ui, "ToggleSfTokenForShot");
+        Canvas.ForceUpdateCanvases();
+        Shot("sftoken", cam);
         Debug.Log("CAPTURE OK");
         EditorApplication.Exit(0);
     }
