@@ -120,6 +120,11 @@ public static class Capture
         Shot("face", cam);
 
         a.SetSelectMode(0);
+        a.SetMode(1);
+        // the extra sphere was only there for the sphere frame; it must not sit in the
+        // viewport behind the material sheet
+        if (a.nodes.Count > 1) a.nodes[1].transform.gameObject.SetActive(false);
+        a.Select(a.nodes[0]);
         var mf = typeof(UI).GetField("matSheet", BindingFlags.NonPublic | BindingFlags.Instance);
         var matGo = (GameObject)mf.GetValue(ui);
         ui.SheetSet(matGo, true);
