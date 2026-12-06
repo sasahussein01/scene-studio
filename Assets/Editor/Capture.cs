@@ -132,6 +132,10 @@ public static class Capture
         Canvas.ForceUpdateCanvases();
         Shot("material", cam);
         ui.SheetSet(matGo, false);
+        Priv(ui, "Tool", "Smoothing");
+        Canvas.ForceUpdateCanvases();
+        Shot("smooth", cam);
+        Priv(ui, "Tool", "Smoothing");
         Priv(ui, "OpenShapeSheet");
         Canvas.ForceUpdateCanvases();
         var rig = Object.FindFirstObjectByType<PreviewRig>();
