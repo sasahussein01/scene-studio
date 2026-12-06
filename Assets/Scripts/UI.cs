@@ -485,11 +485,15 @@ public class UI : MonoBehaviour
         gutter.rectTransform.anchorMax = new Vector2(0f, 0.5f);
         gutter.rectTransform.anchoredPosition = new Vector2(28.5f, 0f);
         gutter.raycastTarget = false;
+        // three layers, as in the reference: gutter #161616 full height, rail column #202020,
+        // then a #2A2A2A icon panel sitting on both
         var rail = Panel(editorPage.transform, Vector2.zero, new Vector2(78f, 720f), new Color(0.125f, 0.125f, 0.125f, 1f));
         rail.rectTransform.anchorMin = new Vector2(0f, 0.5f);
         rail.rectTransform.anchorMax = new Vector2(0f, 0.5f);
         rail.rectTransform.anchoredPosition = new Vector2(96f, 0f);
         rail.raycastTarget = false;
+        var iconPanel = RoundPanel(rail.transform, new Vector2(26.5f, 65.5f), new Vector2(131f, 311f), new Color(0.165f, 0.165f, 0.165f, 1f), 20);
+        iconPanel.raycastTarget = false;
         string[] modeIcons = { "mode_object", "mode_face", "mode_edge", "mode_vertex" };
         railIcons = new List<Image>();
         for (int i = 0; i < 4; i++)
