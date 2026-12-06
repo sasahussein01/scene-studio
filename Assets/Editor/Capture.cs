@@ -28,6 +28,32 @@ public static class Capture
         var ui = uiGo.AddComponent<UI>();
         typeof(UI).GetMethod("Awake", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(ui, null);
 
+        // flat unlit gizmo colour, and a neutral default material, both saved into the assets
+        // so the player build carries them (Shader.Find at runtime would go pink)
+        var flat = Shader.Find("SceneStudio/Flat");
+        var giz = new[] { "MatGizmoRed", "MatGizmoGreen", "MatGizmoBlue", "MatGizmoHot" };
+        var gizCols = new[] { new Color(0.769f, 0.184f, 0.200f), new Color(0.161f, 0.765f, 0.137f), new Color(0.043f, 0.251f, 0.871f), new Color(1f, 0.55f, 0.1f) };
+        if (flat != null)
+        {
+            for (int i = 0; i < giz.Length; i++)
+            {
+                var m = Resources.Load<Material>("Materials/" + giz[i]);
+                if (m == null) continue;
+                m.shader = flat;
+                m.SetColor("_Color", gizCols[i]);
+                EditorUtility.SetDirty(m);
+            }
+        }
+        var def = Resources.Load<Material>("Materials/MatDefault");
+        if (def != null && def.HasProperty("_Color"))
+        {
+            def.SetColor("_Color", new Color(0.86f, 0.86f, 0.87f));
+            if (def.HasProperty("_Glossiness")) def.SetFloat("_Glossiness", 0.12f);
+            if (def.HasProperty("_Metallic")) def.SetFloat("_Metallic", 0f);
+            EditorUtility.SetDirty(def);
+        }
+        AssetDatabase.SaveAssets();
+
         var cam = App.I.cam;
         App.I.ApplyViewport();
 
@@ -94,6 +120,13 @@ public static class Capture
         Shot("face", cam);
 
         a.SetSelectMode(0);
+        var mf = typeof(UI).GetField("matSheet", BindingFlags.NonPublic | BindingFlags.Instance);
+        var matGo = (GameObject)mf.GetValue(ui);
+        ui.SheetSet(matGo, true);
+        Priv(ui, "BindMaterial", a.selected);
+        Canvas.ForceUpdateCanvases();
+        Shot("material", cam);
+        ui.SheetSet(matGo, false);
         Priv(ui, "OpenShapeSheet");
         Canvas.ForceUpdateCanvases();
         var rig = Object.FindFirstObjectByType<PreviewRig>();
