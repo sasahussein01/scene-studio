@@ -19,6 +19,26 @@ public class RigView : MonoBehaviour
     public int BoneCount { get { return bones == null ? 0 : bones.Length; } }
     public int ClipCount { get { int c = 0; if (anim != null) foreach (AnimationState s in anim) c++; return c; } }
 
+    // bounds of a model for framing: skinned meshes report stale or oversized bounds, so use
+    // the bone positions (padded) when there are any, and renderer bounds otherwise
+    public static Bounds ModelBounds(GameObject root)
+    {
+        var smrs = root.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+        bool any = false; var b = new Bounds();
+        foreach (var sm in smrs)
+            if (sm.bones != null)
+                foreach (var t in sm.bones)
+                    if (t != null) { if (!any) { b = new Bounds(t.position, Vector3.zero); any = true; } else b.Encapsulate(t.position); }
+        if (any) { b.Expand(b.size.magnitude * 0.12f); return b; }
+        foreach (var r in root.GetComponentsInChildren<Renderer>())
+        {
+            if (r.gameObject.name == "SelectionOutline" || r.transform.parent != null && r.transform.parent.name == "RigOverlay") continue;
+            if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
+        }
+        if (!any) b = new Bounds(root.transform.position, Vector3.zero);
+        return b;
+    }
+
     public static RigView Attach(GameObject root)
     {
         var smrs = root.GetComponentsInChildren<SkinnedMeshRenderer>(true);
@@ -89,7 +109,7 @@ public class RigView : MonoBehaviour
                 {
                     float dist = cam != null ? Vector3.Distance(cam.transform.position, bones[i].position) : 5f;
                     dots[i].position = bones[i].position;
-                    dots[i].localScale = Vector3.one * dist * 0.016f;
+                    dots[i].localScale = Vector3.one * (dist * 0.02f / Mathf.Max(0.0001f, transform.lossyScale.x));
                 }
             }
             if (lines[i] != null)
