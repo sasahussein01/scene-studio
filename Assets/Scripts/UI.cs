@@ -73,6 +73,7 @@ public partial class UI : MonoBehaviour
         BuildListSheet();
         BuildFileSheet();
         BuildAssetPage();
+        BuildTimeline();
         ShowStart();
     }
 
@@ -712,6 +713,7 @@ public partial class UI : MonoBehaviour
             case "Rigging":
                 if (RigView.All.Count == 0) { Toast("No skeleton in this scene. Import a rigged GLB."); break; }
                 RigView.SetShow(!RigView.Show);
+                ShowTimeline(RigView.Current, RigView.Show);
                 Toast(RigView.Show ? "Bones shown" : "Bones hidden");
                 break;
             case "Export": ExportGlb(); break;
