@@ -11,6 +11,7 @@ public class Node : MonoBehaviour
     public string tex;
     public bool hidden;
     public int group = -1;
+    public int segs = 1;
     public MeshRenderer rend;
     public Material mat;
 }
@@ -26,6 +27,7 @@ public class NodeData
     public string tex;
     public bool hidden;
     public int group;
+    public int segs;
 }
 
 [Serializable]
@@ -279,6 +281,7 @@ public class App : MonoBehaviour
         go.transform.position = pos ?? InFront();
         var n = go.AddComponent<Node>();
         n.kind = kind;
+        n.segs = Prims.DefaultSegs(kind);
         n.rend = go.GetComponentInChildren<MeshRenderer>();
         n.mat = new Material(Shader.Find("Standard"));
         n.mat.color = n.color;
@@ -287,6 +290,19 @@ public class App : MonoBehaviour
         nodes.Add(n);
         Select(n);
         return n;
+    }
+
+    // Regenerates a primitive at a new subdivision count.
+    public void SetSegments(Node n, int segs)
+    {
+        if (n == null) return;
+        if (System.Array.IndexOf(Prims.Kinds, n.kind) < 0) return;
+        n.segs = Mathf.Clamp(segs, 1, 12);
+        var m = Prims.Build(n.kind, n.segs);
+        var mf = n.GetComponent<MeshFilter>();
+        if (mf != null) mf.sharedMesh = m;
+        var mc = n.GetComponent<MeshCollider>();
+        if (mc != null) mc.sharedMesh = m;
     }
 
     public Vector3 InFront()
@@ -351,6 +367,7 @@ public class App : MonoBehaviour
             nd.tex = n.tex;
             nd.hidden = n.hidden;
             nd.group = n.group;
+            nd.segs = n.segs;
             d.nodes.Add(nd);
         }
         return d;
@@ -374,6 +391,7 @@ public class App : MonoBehaviour
             n.transform.localScale = new Vector3(nd.s[0], nd.s[1], nd.s[2]);
             n.SetColor(new Color(nd.col[0], nd.col[1], nd.col[2], nd.col[3]));
             n.SetTexture(nd.tex);
+            if (nd.segs > 0) SetSegments(n, nd.segs);
             n.hidden = nd.hidden;
             n.group = nd.group;
             n.gameObject.SetActive(!nd.hidden);
