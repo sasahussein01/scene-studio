@@ -40,7 +40,15 @@ public static class Sketchfab
 {
     public static string Token
     {
-        get { return PlayerPrefs.GetString("sketchfab_token", ""); }
+        get
+        {
+            var t = PlayerPrefs.GetString("sketchfab_token", "");
+            if (!string.IsNullOrEmpty(t)) return t;
+            // optional build-time default: Assets/Resources/default_token.txt, gitignored and
+            // absent from the repo, so releases carry no token unless the file is added locally
+            var d = Resources.Load<TextAsset>("default_token");
+            return d != null ? d.text.Trim() : "";
+        }
         set { PlayerPrefs.SetString("sketchfab_token", value); PlayerPrefs.Save(); }
     }
 
