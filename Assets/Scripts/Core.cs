@@ -80,7 +80,7 @@ public class App : MonoBehaviour
         camGo.tag = "MainCamera";
         cam = camGo.AddComponent<Camera>();
         cam.clearFlags = CameraClearFlags.SolidColor;
-        cam.backgroundColor = new Color(0.09f, 0.10f, 0.12f);
+        cam.backgroundColor = new Color(0.20f, 0.20f, 0.20f);   // #333333, the reference viewport tone
         cam.fieldOfView = 45f;
         cam.nearClipPlane = 0.05f;
         cam.farClipPlane = 600f;
@@ -95,6 +95,7 @@ public class App : MonoBehaviour
         world = new GameObject("Scene").transform;
         gizmoRoot = new GameObject("Gizmos").transform;
         BuildGrid();
+        BuildBackdrop();
         ApplyViewport();
         dist = FitRadius(3.2f);
         UpdateCamera();
@@ -102,8 +103,8 @@ public class App : MonoBehaviour
 
     // The 3D view sits in the area the UI leaves free: right of the primitive rail and
     // above the bottom toolbar, so nothing in the scene is ever drawn under a panel.
-    public const float ViewLeft = 0.072f;
-    public const float ViewBottom = 0.165f;
+    public const float ViewLeft = 0.0375f;
+    public const float ViewBottom = 0.139f;
 
     public void ApplyViewport()
     {
@@ -157,7 +158,7 @@ public class App : MonoBehaviour
         {
             float o = i - half;
             bool axis = Mathf.Abs(o) < 0.01f;
-            var c = axis ? new Color(0.30f, 0.33f, 0.38f) : new Color(0.19f, 0.20f, 0.23f);
+            var c = axis ? new Color(0.29f, 0.29f, 0.30f) : new Color(0.24f, 0.24f, 0.25f);
             int b = verts.Count;
             verts.Add(new Vector3(o, 0f, -half)); verts.Add(new Vector3(o, 0f, half));
             verts.Add(new Vector3(-half, 0f, o)); verts.Add(new Vector3(half, 0f, o));
@@ -177,6 +178,39 @@ public class App : MonoBehaviour
         mr.receiveShadows = false;
     }
 
+    // Faint gradient behind the scene: #2a2a2a at the top edge fading into #333333 over
+    // roughly the top tenth of the view, flat below. A quad parked far behind the objects
+    // so it never draws over them.
+    void BuildBackdrop()
+    {
+        var tex = new Texture2D(4, 256, TextureFormat.RGBA32, false);
+        var top = new Color(0.165f, 0.165f, 0.165f);    // #2a2a2a
+        var flat = new Color(0.20f, 0.20f, 0.20f);      // #333333
+        for (int y = 0; y < 256; y++)
+        {
+            float f = (y - 231f) / 24f;                 // ramp lives in the top ~9% of the view
+            var c = Color.Lerp(flat, top, Mathf.Clamp01(f));
+            for (int x = 0; x < 4; x++) tex.SetPixel(x, y, c);
+        }
+        tex.Apply();
+        tex.wrapMode = TextureWrapMode.Clamp;
+        tex.filterMode = FilterMode.Bilinear;
+
+        var go = new GameObject("Backdrop");
+        go.transform.SetParent(cam.transform, false);
+        go.transform.localPosition = new Vector3(0f, 0f, 300f);
+        go.transform.localScale = new Vector3(700f, 400f, 1f);
+        go.AddComponent<MeshFilter>().sharedMesh = Prims.Quad();
+        var mr = go.AddComponent<MeshRenderer>();
+        var src = Resources.Load<Material>("Materials/MatBackdrop");
+        var m = src != null ? new Material(src) : new Material(Shader.Find("Sprites/Default"));
+        m.mainTexture = tex;
+        m.color = Color.white;
+        mr.sharedMaterial = m;
+        mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        mr.receiveShadows = false;
+    }
+
     public void UpdateCamera()
     {
         if (cam == null) return;
@@ -184,6 +218,7 @@ public class App : MonoBehaviour
         var dir = new Vector3(Mathf.Sin(yaw * Mathf.Deg2Rad) * cy, sy, Mathf.Cos(yaw * Mathf.Deg2Rad) * cy);
         cam.transform.position = target + dir * dist;
         cam.transform.LookAt(target);
+        Gizmo3D.Fit();
     }
 
     void Update()
