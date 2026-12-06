@@ -213,15 +213,32 @@ public static class Gizmo3D
                 var rg = new GameObject("ringRoot");
                 rg.transform.SetParent(root, false);
                 ringRoots[a] = rg.transform;
-                var ring = new GameObject("ring");
+                var ring = new GameObject("arc");
                 var mf = ring.AddComponent<MeshFilter>();
-                mf.sharedMesh = Prims.Torus(160f, 4f, 64, 8);
+                mf.sharedMesh = Prims.Arc(160f, 4f, 110f, 48, 8);
                 ring.AddComponent<MeshRenderer>();
                 var mc = ring.AddComponent<MeshCollider>();
                 mc.sharedMesh = mf.sharedMesh;
                 ring.transform.SetParent(rg.transform, false);
-                ring.transform.localRotation = a == 0 ? Quaternion.Euler(0f, 0f, 90f) : a == 1 ? Quaternion.identity : Quaternion.Euler(90f, 0f, 0f);
+                var plane = a == 0 ? Quaternion.Euler(0f, 0f, 90f) : a == 1 ? Quaternion.identity : Quaternion.Euler(90f, 0f, 0f);
+                ring.transform.localRotation = plane;
                 Paint(ring, mat, a);
+
+                // an arrowhead at each end, pointing along the arc
+                for (int e = 0; e < 2; e++)
+                {
+                    float ang = (e == 0 ? -55f : 55f) * Mathf.Deg2Rad;
+                    var head = new GameObject("head");
+                    head.AddComponent<MeshFilter>().sharedMesh = Prims.Cone(16f, 44f, 14);
+                    head.AddComponent<MeshRenderer>();
+                    head.AddComponent<MeshCollider>().sharedMesh = head.GetComponent<MeshFilter>().sharedMesh;
+                    head.transform.SetParent(rg.transform, false);
+                    var pos = new Vector3(Mathf.Cos(ang) * 160f, 0f, Mathf.Sin(ang) * 160f);
+                    var tan = new Vector3(-Mathf.Sin(ang), 0f, Mathf.Cos(ang)) * (e == 0 ? -1f : 1f);
+                    head.transform.localPosition = plane * pos;
+                    head.transform.localRotation = plane * Quaternion.FromToRotation(Vector3.up, tan);
+                    Paint(head, mat, a);
+                }
             }
         }
         if (app.mode == 1 || app.mode == 3)
