@@ -263,6 +263,22 @@ public static class Prims
         return m;
     }
 
+    // Unit quad in the XY plane, used for the viewport backdrop.
+    public static Mesh Quad()
+    {
+        var m = new Mesh();
+        m.vertices = new[]
+        {
+            new Vector3(-0.5f, -0.5f, 0f), new Vector3(0.5f, -0.5f, 0f),
+            new Vector3(0.5f, 0.5f, 0f), new Vector3(-0.5f, 0.5f, 0f)
+        };
+        m.uv = new[] { new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(0f, 1f) };
+        m.triangles = new[] { 0, 2, 1, 0, 3, 2 };
+        m.RecalculateNormals();
+        m.RecalculateBounds();
+        return m;
+    }
+
     public static Mesh Cone(float radius, float height, int seg)
     {
         var m = new Mesh();
