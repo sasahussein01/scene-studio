@@ -113,3 +113,30 @@ public static class MakeAssets
         AssetDatabase.SaveAssets();
     }
 }
+
+// Keeps the always-included list to shaders that are only ever found by name.
+// Everything else is referenced by a material asset in Resources, so it is kept alive anyway
+// and does not need to pay for every variant in the build.
+public static class CleanAssets
+{
+    public static void Run()
+    {
+        var gs = UnityEditor.AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset");
+        if (gs == null || gs.Length == 0) return;
+        var so = new UnityEditor.SerializedObject(gs[0]);
+        var arr = so.FindProperty("m_AlwaysIncludedShaders");
+        var drop = new System.Collections.Generic.List<string> { "Standard", "Sprites/Default", "Unlit/Color", "Legacy Shaders/Diffuse", "SceneStudio/Outline" };
+        for (int i = arr.arraySize - 1; i >= 0; i--)
+        {
+            var sh = arr.GetArrayElementAtIndex(i).objectReferenceValue as UnityEngine.Shader;
+            if (sh != null && drop.Contains(sh.name))
+            {
+                arr.DeleteArrayElementAtIndex(i);
+                UnityEngine.Debug.Log("CLEAN removed " + sh.name);
+            }
+        }
+        so.ApplyModifiedProperties();
+        UnityEditor.AssetDatabase.SaveAssets();
+        UnityEngine.Debug.Log("CLEAN OK");
+    }
+}
