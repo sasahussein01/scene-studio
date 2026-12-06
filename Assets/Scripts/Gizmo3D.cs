@@ -20,18 +20,37 @@ public static class Gizmo3D
     static readonly string[] AxisMat = { "MatGizmoRed", "MatGizmoGreen", "MatGizmoBlue" };
     static readonly Vector3[] AxisDir = { Vector3.right, Vector3.up, Vector3.forward };
     static readonly Transform[] axisRoots = new Transform[3];
+    static readonly Transform[] ringRoots = new Transform[3];
+    static Transform pivotRing;
 
     // Handle geometry is authored in the reference app's pixels (2400x1080). The UI is
     // laid out at 1600x720, so one reference pixel is 2/3 of a screen pixel here.
-    const float RefToScreen = 2f / 3f;
+    const float RefToScreen = 2f / 3f;   // UI px per reference px, for layout only
     public const float HandleLen = 160f;    // surface to tip, reference pixels
     public const float ScaleLen = 138f;
 
-    static float HandleScale(App app)
+    // One reference pixel in world units at distance d. The handle is 160 of the
+    // reference's 1080 rows, so this holds at any resolution or aspect.
+    static float BaseScale(App app, float d)
     {
-        float worldHeight = 2f * app.dist * Mathf.Tan(app.cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
-        float screenH = app.cam.pixelHeight > 0 ? app.cam.pixelHeight : (Screen.height > 0 ? Screen.height : 1080);
-        return Mathf.Max(RefToScreen * worldHeight / screenH, 0.0002f);
+        float worldHeight = 2f * d * Mathf.Tan(app.cam.fieldOfView * 0.5f * Mathf.Deg2Rad);
+        float screenH = app.cam.pixelHeight > 0 ? app.cam.pixelHeight : 720f;
+        return Mathf.Max(RefToScreen * worldHeight / screenH, 0.00002f);
+    }
+
+    // Scale for one handle, taken at the handle's own midpoint. A world-space handle gets
+    // bigger as it comes toward the camera; measuring at the middle keeps that to a few
+    // percent instead of the 60% you get from the pivot distance.
+    static float AxisScale(App app, Transform root, Vector3 dir, float surface, float len)
+    {
+        var dirWorld = root.rotation * dir;
+        float sc = BaseScale(app, Vector3.Distance(app.cam.transform.position, root.position));
+        for (int i = 0; i < 3; i++)
+        {
+            var mid = root.position + dirWorld * (surface + len * sc);
+            sc = BaseScale(app, Vector3.Distance(app.cam.transform.position, mid));
+        }
+        return sc;
     }
 
     // Keeps the handles the same size on screen and inside the viewport as the camera
@@ -44,18 +63,27 @@ public static class Gizmo3D
         if (root.childCount == 0) return;
         root.position = app.ElementPivot();
         root.rotation = app.pivotLocal ? app.selected.transform.rotation : Quaternion.identity;
-        float s = HandleScale(app);
-        root.localScale = Vector3.one * s;
+        root.localScale = Vector3.one;
+        float len = app.mode == 3 ? ScaleLen : HandleLen;
         for (int a = 0; a < 3; a++)
         {
             var ax = axisRoots[a];
             if (ax == null) continue;
             float off = SurfaceOffset(app, root, AxisDir[a]);
+            float sc = AxisScale(app, root, AxisDir[a], off, len);
             float start, u;
-            FitAxis(app, root, AxisDir[a], s, off, app.mode == 3 ? ScaleLen : HandleLen, out start, out u);
-            ax.localPosition = AxisDir[a] * (start / s);
-            ax.localScale = Vector3.one * u;
+            FitAxis(app, root, AxisDir[a], sc, off, len, out start, out u);
+            ax.localPosition = AxisDir[a] * start;
+            ax.localScale = Vector3.one * (sc * u);
         }
+        for (int a = 0; a < 3; a++)
+        {
+            var rg = ringRoots[a];
+            if (rg == null) continue;
+            rg.localScale = Vector3.one * BaseScale(app, Vector3.Distance(app.cam.transform.position, root.position));
+        }
+        if (pivotRing != null)
+            pivotRing.localScale = Vector3.one * BaseScale(app, Vector3.Distance(app.cam.transform.position, root.position));
     }
 
     static bool Fits(App app, Vector3 world, Rect vr, float margin)
@@ -111,14 +139,14 @@ public static class Gizmo3D
             c.SetActive(false);
             Object.Destroy(c);
         }
-        for (int a = 0; a < 3; a++) axisRoots[a] = null;
+        for (int a = 0; a < 3; a++) { axisRoots[a] = null; ringRoots[a] = null; }
+        pivotRing = null;
         if (app.selected == null || app.mode == 0) return;
 
         var root = app.gizmoRoot;
         root.position = app.ElementPivot();
         root.rotation = app.pivotLocal ? app.selected.transform.rotation : Quaternion.identity;
-        float s = HandleScale(app);
-        root.localScale = Vector3.one * s;
+        root.localScale = Vector3.one;
 
         for (int a = 0; a < 3; a++)
         {
@@ -171,21 +199,86 @@ public static class Gizmo3D
                     head.transform.localScale = new Vector3(49f, 70f, 49f);
                 }
                 Paint(head, mat, a);
+
+                var stub = new GameObject("stub");
+                stub.AddComponent<MeshFilter>().sharedMesh = StubMesh(mat.color);
+                var sr = stub.AddComponent<MeshRenderer>();
+                sr.sharedMaterial = LineMat();
+                sr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                sr.receiveShadows = false;
+                stub.transform.SetParent(ax.transform, false);
             }
             else if (app.mode == 2)
             {
+                var rg = new GameObject("ringRoot");
+                rg.transform.SetParent(root, false);
+                ringRoots[a] = rg.transform;
                 var ring = new GameObject("ring");
                 var mf = ring.AddComponent<MeshFilter>();
                 mf.sharedMesh = Prims.Torus(160f, 4f, 64, 8);
                 ring.AddComponent<MeshRenderer>();
                 var mc = ring.AddComponent<MeshCollider>();
                 mc.sharedMesh = mf.sharedMesh;
-                ring.transform.SetParent(root, false);
+                ring.transform.SetParent(rg.transform, false);
                 ring.transform.localRotation = a == 0 ? Quaternion.Euler(0f, 0f, 90f) : a == 1 ? Quaternion.identity : Quaternion.Euler(90f, 0f, 0f);
                 Paint(ring, mat, a);
             }
         }
+        if (app.mode == 1 || app.mode == 3)
+        {
+            var ringGo = new GameObject("pivotRing");
+            ringGo.AddComponent<MeshFilter>().sharedMesh = RingMesh();
+            var rr = ringGo.AddComponent<MeshRenderer>();
+            rr.sharedMaterial = LineMat();
+            rr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            rr.receiveShadows = false;
+            ringGo.transform.SetParent(root, false);
+            pivotRing = ringGo.transform;
+        }
         Fit();
+    }
+
+    // Flat 1 px circle in the ground plane, drawn white at 25%. Seen from the editor's
+    // camera angle it reads as the reference's 130x50 ellipse.
+    static Mesh ringMesh;
+    static Mesh RingMesh()
+    {
+        if (ringMesh != null) return ringMesh;
+        const int n = 72;
+        var v = new Vector3[n];
+        var c = new Color[n];
+        for (int i = 0; i < n; i++)
+        {
+            float a = i / (float)n * Mathf.PI * 2f;
+            v[i] = new Vector3(Mathf.Cos(a) * 65f, 0f, Mathf.Sin(a) * 65f);
+            c[i] = new Color(0.25f, 0.25f, 0.25f, 0.25f);
+        }
+        var idx = new int[n * 2];
+        for (int i = 0; i < n; i++) { idx[i * 2] = i; idx[i * 2 + 1] = (i + 1) % n; }
+        ringMesh = new Mesh();
+        ringMesh.vertices = v;
+        ringMesh.colors = c;
+        ringMesh.SetIndices(idx, MeshTopology.Lines, 0);
+        ringMesh.RecalculateBounds();
+        return ringMesh;
+    }
+
+    // Short 1 px stub that reaches back into the object, the axis colour at 40%.
+    static Mesh StubMesh(Color col)
+    {
+        var m = new Mesh();
+        m.vertices = new[] { Vector3.zero, Vector3.down * 42f };
+        var c = new Color(col.r * 0.4f, col.g * 0.4f, col.b * 0.4f, 0.4f);
+        m.colors = new[] { c, c };
+        m.SetIndices(new[] { 0, 1 }, MeshTopology.Lines, 0);
+        m.RecalculateBounds();
+        return m;
+    }
+
+    static Material LineMat()
+    {
+        var src = Resources.Load<Material>("Materials/MatOverlay");
+        return src != null ? new Material(src) : new Material(Shader.Find("Sprites/Default"));
     }
 
     static Material Mat(string name)
