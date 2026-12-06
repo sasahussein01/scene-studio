@@ -18,7 +18,8 @@ public class UI : MonoBehaviour
     readonly List<Button> toolButtons = new List<Button>();
     readonly List<Text> toolLabels = new List<Text>();
     Node matTarget;
-    Slider metalSlider, alphaSlider;
+    Slider metalSlider, alphaSlider, segSlider;
+    Text segVal;
     Image texSwatch;
     Button undoBtn, redoBtn;
     readonly List<ProjectData> undoStack = new List<ProjectData>();
@@ -248,7 +249,7 @@ public class UI : MonoBehaviour
         startPage.SetActive(true);
         editorPage.SetActive(false);
         matSheet.SetActive(false);
-        meshSheet.SetActive(false);
+        if (meshSheet != null) meshSheet.SetActive(false);
         fileSheet.SetActive(false);
         if (sketchPage != null) sketchPage.SetActive(false);
         if (App.I != null) App.I.Clear();
@@ -364,6 +365,7 @@ public class UI : MonoBehaviour
         var n = App.I.selected;
         selText.text = n == null ? "" : n.kind + "  selected";
         if (matSheet.activeSelf && n != null) BindMaterial(n);
+        if (meshSheet != null && meshSheet.activeSelf) BindMesh();
         RefreshUndo();
     }
 
@@ -459,21 +461,56 @@ public class UI : MonoBehaviour
     void ToggleMeshSheet()
     {
         meshSheet.SetActive(!meshSheet.activeSelf);
+        if (meshSheet.activeSelf) BindMesh();
+    }
+
+    void BindMesh()
+    {
+        var n = App.I.selected;
+        if (segSlider == null) return;
+        bool ok = n != null && System.Array.IndexOf(Prims.Kinds, n.kind) >= 0;
+        segSlider.interactable = ok;
+        if (ok)
+        {
+            segSlider.SetValueWithoutNotify(n.segs);
+            if (segVal != null) { segVal.text = n.segs.ToString(); segVal.color = Accent; }
+        }
+        else if (segVal != null) { segVal.text = "-"; segVal.color = Dim; }
+    }
+
+    void ApplySegments(int segs)
+    {
+        var n = App.I.selected;
+        if (n == null) return;
+        PushUndo();
+        App.I.SetSegments(n, segs);
+        if (segVal != null) segVal.text = n.segs.ToString();
+        RefreshUndo();
+        Toast(n.kind + "  " + n.segs + " segments");
     }
 
     void BuildMeshSheet()
     {
-        var img = Panel(editorPage.transform, Vector2.zero, new Vector2(760f, 96f), Panel2);
+        var img = Panel(editorPage.transform, Vector2.zero, new Vector2(1600f, 210f), new Color(0.145f, 0.145f, 0.145f, 0.995f));
         meshSheet = img.gameObject;
-        img.rectTransform.anchorMin = new Vector2(1f, 0.5f);
-        img.rectTransform.anchorMax = new Vector2(1f, 0.5f);
-        img.rectTransform.anchoredPosition = new Vector2(-400f, 0f);
+        img.rectTransform.anchorMin = new Vector2(0.5f, 0f);
+        img.rectTransform.anchorMax = new Vector2(0.5f, 0f);
+        img.rectTransform.anchoredPosition = new Vector2(0f, 105f);
+
+        Label(img.transform, "MESH", 18, TextDim, new Vector2(-700f, 76f), new Vector2(200f, 26f), TextAnchor.MiddleLeft);
+        Btn(img.transform, "Done", new Vector2(730f, 76f), new Vector2(90f, 34f), Panel3, () => meshSheet.SetActive(false), 16);
+
+        Label(img.transform, "Segments", 20, Ink, new Vector2(-690f, 18f), new Vector2(160f, 30f), TextAnchor.MiddleLeft);
+        segSlider = Slider(img.transform, new Vector2(-460f, 18f), new Vector2(300f, 30f), 1f, 12f, 1f, v => ApplySegments((int)Mathf.Round(v)));
+        segVal = Label(img.transform, "1", 20, Accent, new Vector2(-270f, 18f), new Vector2(60f, 30f), TextAnchor.MiddleLeft);
+        Label(img.transform, "regenerates the selected primitive", 16, Dim, new Vector2(-100f, 18f), new Vector2(340f, 26f), TextAnchor.MiddleLeft);
+
         string[] extra = { "Extrude", "Line Cut", "Loop Cut", "Mirror", "Detach", "Dissolve", "Fill" };
         for (int i = 0; i < extra.Length; i++)
         {
-            var e = Panel(img.transform, new Vector2(-320f + i * 105f, 8f), new Vector2(96f, 58f), new Color(0.13f, 0.13f, 0.13f, 1f));
-            Label(e.transform, extra[i], 14, Dim, new Vector2(0f, 10f), new Vector2(94f, 20f));
-            Label(e.transform, "soon", 11, new Color(0.35f, 0.35f, 0.35f, 1f), new Vector2(0f, -12f), new Vector2(94f, 16f));
+            var e = Panel(img.transform, new Vector2(-660f + i * 118f, -54f), new Vector2(108f, 58f), new Color(0.13f, 0.13f, 0.13f, 1f));
+            Label(e.transform, extra[i], 14, Dim, new Vector2(0f, 10f), new Vector2(104f, 20f));
+            Label(e.transform, "soon", 11, new Color(0.35f, 0.35f, 0.35f, 1f), new Vector2(0f, -12f), new Vector2(104f, 16f));
         }
         meshSheet.SetActive(false);
     }
@@ -567,14 +604,23 @@ public class UI : MonoBehaviour
     {
         var rt = Rect(parent, "Slider", pos, size);
         var s = rt.gameObject.AddComponent<Slider>();
-        Panel(rt, Vector2.zero, new Vector2(size.x, 6f), new Color(0.26f, 0.26f, 0.26f));
-        var fillArea = Rect(rt, "Fill", Vector2.zero, new Vector2(size.x, 6f));
-        var fill = Panel(fillArea, Vector2.zero, new Vector2(0f, 6f), Accent);
-        fill.rectTransform.anchorMin = new Vector2(0f, 0.5f);
-        fill.rectTransform.anchorMax = new Vector2(1f, 0.5f);
-        fill.rectTransform.sizeDelta = new Vector2(0f, 6f);
-        var handleArea = Rect(rt, "Handle", Vector2.zero, new Vector2(size.x, size.y));
-        var handle = Panel(handleArea, Vector2.zero, new Vector2(18f, 18f), Ink);
+        float knob = Mathf.Min(18f, size.y);
+        var track = Rect(rt, "Track", Vector2.zero, Vector2.zero);
+        track.anchorMin = new Vector2(0f, 0.5f); track.anchorMax = new Vector2(1f, 0.5f);
+        track.offsetMin = new Vector2(knob * 0.5f, -3f); track.offsetMax = new Vector2(-knob * 0.5f, 3f);
+        var trackImg = track.gameObject.AddComponent<Image>();
+        trackImg.color = new Color(0.26f, 0.26f, 0.26f); trackImg.raycastTarget = false;
+        var fillArea = Rect(rt, "Fill", Vector2.zero, Vector2.zero);
+        fillArea.anchorMin = new Vector2(0f, 0.5f); fillArea.anchorMax = new Vector2(1f, 0.5f);
+        fillArea.offsetMin = new Vector2(knob * 0.5f, -3f); fillArea.offsetMax = new Vector2(-knob * 0.5f, 3f);
+        var fill = Panel(fillArea, Vector2.zero, Vector2.zero, Accent);
+        fill.rectTransform.anchorMin = Vector2.zero; fill.rectTransform.anchorMax = Vector2.one;
+        fill.rectTransform.offsetMin = Vector2.zero; fill.rectTransform.offsetMax = Vector2.zero;
+        fill.raycastTarget = false;
+        var handleArea = Rect(rt, "Handle", Vector2.zero, Vector2.zero);
+        handleArea.anchorMin = new Vector2(0f, 0.5f); handleArea.anchorMax = new Vector2(1f, 0.5f);
+        handleArea.offsetMin = new Vector2(knob * 0.5f, -knob * 0.5f); handleArea.offsetMax = new Vector2(-knob * 0.5f, knob * 0.5f);
+        var handle = Panel(handleArea, Vector2.zero, new Vector2(knob, knob), Ink);
         s.fillRect = fill.rectTransform;
         s.handleRect = handle.rectTransform;
         s.targetGraphic = handle;
