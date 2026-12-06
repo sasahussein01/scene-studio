@@ -167,6 +167,33 @@ public static class Capture
         EditorApplication.Exit(0);
     }
 
+
+    public static void ExportProof()
+    {
+        var appGo = new GameObject("App");
+        var app = appGo.AddComponent<App>();
+        typeof(App).GetMethod("Awake", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(app, null);
+        var uiGo = new GameObject("UI");
+        var ui = uiGo.AddComponent<UI>();
+        typeof(UI).GetMethod("Awake", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(ui, null);
+        foreach (var mr in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+            if (mr != null && mr.gameObject.name != "Grid") Object.DestroyImmediate(mr.gameObject);
+        var a = App.I;
+        a.nodes.Clear();
+        a.projectName = "ExportProof";
+        a.Add("cube", new Vector3(0f, 0.5f, 0f));
+        a.Add("sphere", new Vector3(2f, 0.5f, 0f));
+        a.Add("cylinder", new Vector3(-2f, 0.5f, 0f));
+        Debug.Log("PROOF nodes " + a.nodes.Count);
+        var task = Io.ExportGLB();
+        EditorApplication.update += () =>
+        {
+            if (!task.IsCompleted) return;
+            Debug.Log("PROOF result: " + task.Result.Replace("\n", " | "));
+            EditorApplication.Exit(0);
+        };
+    }
+
     static void Shot(string name, Camera cam)
     {
         Canvas.ForceUpdateCanvases();
