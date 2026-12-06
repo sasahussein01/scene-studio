@@ -93,15 +93,37 @@ public class UI : MonoBehaviour
             {
                 pillLabel.text = n.kind;
                 var cam3 = App.I.cam;
-                var sp = cam3.WorldToScreenPoint(n.transform.position + Vector3.up * 0.75f);
+                var rend = n.GetComponent<Renderer>();
+                float topY = rend != null ? rend.bounds.max.y : n.transform.position.y + 0.5f;
+                var sp = cam3.WorldToScreenPoint(new Vector3(n.transform.position.x, topY, n.transform.position.z));
+                sp.y += 46f;    // clear above the object's top edge
+                if (rend != null)
+                {
+                    // highest point the object covers on screen, so the gap is the gap
+                    var b = rend.bounds;
+                    float topScreen = sp.y - 46f;
+                    for (int i = 0; i < 8; i++)
+                    {
+                        var c = new Vector3((i & 1) == 0 ? b.min.x : b.max.x, (i & 2) == 0 ? b.min.y : b.max.y, (i & 4) == 0 ? b.min.z : b.max.z);
+                        var cp = cam3.WorldToScreenPoint(c);
+                        if (cp.z > 0f && cp.y > topScreen) topScreen = cp.y;
+                    }
+                    sp.y = topScreen + 46f;
+                    // sit clear of the Y shaft: the pill starts just right of the object
+                    var edge = cam3.WorldToScreenPoint(new Vector3(b.max.x, topY, n.transform.position.z));
+                    sp.x = edge.x + 12f + 95f;
+                }
+                else sp.x += 117f;
                 if (sp.z > 0f)
                 {
+                    // keep the whole pill inside the 3D viewport rect
+                    var vr = cam3.pixelRect;
+                    sp.x = Mathf.Clamp(sp.x, vr.xMin + 105f, vr.xMax - 105f);
+                    sp.y = Mathf.Clamp(sp.y, vr.yMin + 26f, vr.yMax - 26f);
                     Vector2 local;
                     var uiCam = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
                     if (RectTransformUtility.ScreenPointToLocalPointInRectangle((RectTransform)canvas.transform, sp, uiCam, out local))
                     {
-                        local.y = Mathf.Clamp(local.y, -170f, 240f);
-                        local.x = Mathf.Clamp(local.x, -600f, 600f);
                         pill.anchoredPosition = local;
                     }
                 }
@@ -330,15 +352,16 @@ public class UI : MonoBehaviour
 
         Label(startPage.transform, "Recommended for you", 20, TextDim, new Vector2(-492f, 232f), new Vector2(500f, 30f), TextAnchor.MiddleLeft);
 
-        string[] kinds = { "cube", "sphere", "cylinder", "plane", "pyramid", "torus" };
+        string[] kinds = { "shape_cube", "shape_sphere", "shape_cylinder", "shape_plane", "shape_pyramid", "shape_torus" };
         for (int i = 0; i < kinds.Length; i++)
         {
             var k = kinds[i];
+            var plain = k.Replace("shape_", "");
             var card = RoundPanel(startPage.transform, new Vector2(-680f + i * 232f, 140f), new Vector2(196f, 130f), Panel2, 16);
             var b = card.gameObject.AddComponent<Button>();
-            b.onClick.AddListener(() => NewProject(k));
+            b.onClick.AddListener(() => NewProject(plain));
             Glyph(card.transform, k, new Vector2(0f, 16f), 52f, Ink);
-            Label(card.transform, char.ToUpper(k[0]) + k.Substring(1), 16, Ink, new Vector2(0f, -42f), new Vector2(180f, 24f));
+            Label(card.transform, char.ToUpper(plain[0]) + plain.Substring(1), 16, Ink, new Vector2(0f, -42f), new Vector2(180f, 24f));
         }
 
         Label(startPage.transform, "Projects", 20, TextDim, new Vector2(-542f, 40f), new Vector2(400f, 30f), TextAnchor.MiddleLeft);
@@ -481,14 +504,32 @@ public class UI : MonoBehaviour
         IconBtn(editorPage.transform, new Vector2(702f, 302f), 44f, "share", ExportGlb);
         IconBtn(editorPage.transform, new Vector2(748f, 210f), 48f, "menu", ToggleListSheet, false, 14);
 
-        // left rail: selection modes (object, face, edge, vertex)
-        var rail = RoundPanel(editorPage.transform, new Vector2(-748f, 40f), new Vector2(88f, 400f), Panel2, 18);
+        // left rail: 57 gutter then a 78 icon column, anchored to the left edge so the
+        // column stays on screen instead of sliding off it
+        var gutter = Panel(editorPage.transform, Vector2.zero, new Vector2(57f, 720f), new Color(0.086f, 0.086f, 0.086f, 1f));
+        gutter.rectTransform.anchorMin = new Vector2(0f, 0.5f);
+        gutter.rectTransform.anchorMax = new Vector2(0f, 0.5f);
+        gutter.rectTransform.anchoredPosition = new Vector2(28.5f, 0f);
+        gutter.raycastTarget = false;
+        var rail = Panel(editorPage.transform, Vector2.zero, new Vector2(78f, 720f), new Color(0.125f, 0.125f, 0.125f, 1f));
+        rail.rectTransform.anchorMin = new Vector2(0f, 0.5f);
+        rail.rectTransform.anchorMax = new Vector2(0f, 0.5f);
+        rail.rectTransform.anchoredPosition = new Vector2(96f, 0f);
+        rail.raycastTarget = false;
+        string[] modeIcons = { "mode_object", "mode_face", "mode_edge", "mode_vertex" };
         railIcons = new List<Image>();
         for (int i = 0; i < 4; i++)
         {
-            int m = i;
-            var b = IconBtn(rail.transform, new Vector2(0f, 132f - i * 88f), 60f, "cube", () => App.I.SetSelectMode(m), i == 0, 16);
-            railIcons.Add(b.transform.Find("Icon").GetComponent<Image>());
+            var block = RoundPanel(rail.transform, new Vector2(0f, 173f - i * 80f), new Vector2(78f, 77f), new Color(0f, 0f, 0f, 0f), 13);
+            var b = block.gameObject.AddComponent<Button>();
+            b.targetGraphic = block;
+            block.gameObject.AddComponent<PressFx>();
+            // the pack's mode glyphs are already tan, so they are never tinted
+            var ic = Glyph(block.transform, modeIcons[i], Vector2.zero, 40f, Color.white);
+            ic.raycastTarget = false;
+            int idx = i;
+            b.onClick.AddListener(() => App.I.SetSelectMode(idx));
+            railIcons.Add(ic);
         }
 
         undoBtn = IconBtn(editorPage.transform, new Vector2(-706f, -218f), 44f, "undo", Undo, false, 12);
@@ -496,32 +537,31 @@ public class UI : MonoBehaviour
 
         // selected-object pill, follows the object
         pill = Rect(editorPage.transform, "Pill", Vector2.zero, new Vector2(190f, 40f));
-        var pillBg = pill.gameObject.AddComponent<Image>();
-        pillBg.sprite = Round(12);
-        pillBg.type = Image.Type.Sliced;
-        pillBg.color = new Color(0.16f, 0.16f, 0.16f, 0.96f);
-        pillBg.raycastTarget = false;
-        Glyph(pill, "pencil", new Vector2(-62f, 0f), 20f, Ink);
-        pillLabel = Label(pill, "Cube", 17, Ink, new Vector2(10f, 0f), new Vector2(120f, 26f));
+        Glyph(pill, "pencil", new Vector2(-58f, 0f), 22f, new Color(0.725f, 0.725f, 0.725f, 1f));
+        pillLabel = Label(pill, "Cube", 23, new Color(0.725f, 0.725f, 0.725f, 1f), new Vector2(12f, 0f), new Vector2(140f, 30f));
         pill.gameObject.SetActive(false);
 
         // bottom toolbar
-        var bar = RoundPanel(editorPage.transform, new Vector2(0f, -292f), new Vector2(1600f, 136f), Panel2, 0);
-        IconBtn(bar.transform, new Vector2(-744f, 0f), 88f, "chevron_back", ShowStart, false, 16);
-        var vp = Rect(bar.transform, "Viewport", new Vector2(56f, 0f), new Vector2(1380f, 136f));
+        var bar = RoundPanel(editorPage.transform, new Vector2(0f, -310f), new Vector2(1600f, 100f), new Color(0.122f, 0.122f, 0.122f, 1f), 0);
+        var backTile = RoundPanel(bar.transform, new Vector2(-690f, 0f), new Vector2(78f, 78f), new Color(0.169f, 0.169f, 0.169f, 1f), 18);
+        backTile.raycastTarget = false;
+        IconBtn(bar.transform, new Vector2(-690f, 0f), 81f, "chevron", ShowStart, false, 7);
+        var vp = Rect(bar.transform, "Viewport", new Vector2(56f, 0f), new Vector2(1480f, 100f));
         var sr = vp.gameObject.AddComponent<ScrollRect>();
-        var content = Rect(vp, "Content", Vector2.zero, new Vector2(1380f, 136f));
+        var content = Rect(vp, "Content", Vector2.zero, new Vector2(1480f, 100f));
         content.anchorMin = new Vector2(0f, 0f); content.anchorMax = new Vector2(0f, 1f);
         content.pivot = new Vector2(0f, 0.5f);
         sr.content = content; sr.horizontal = true; sr.vertical = false; sr.viewport = vp;
         vp.gameObject.AddComponent<RectMask2D>();
 
         string[] tools = { "Add", "Move", "Rotate", "Scale", "Material", "Smoothing", "Copy", "Hide", "Delete", "Group", "Pivot", "Export" };
-        string[] icons = { "plus", "move", "rotate", "scale", "material", "smooth", "copy", "hide", "delete", "group", "pivot", "export" };
+        string[] icons = { "segments", "move", "rotate", "scale", "material", "segments", "copy", "hide", "delete", "group", "pivot", "export" };
         for (int i = 0; i < tools.Length; i++)
         {
             var name = tools[i];
-            var item = Rect(content, name, new Vector2(84f + i * 152f, 0f), new Vector2(146f, 130f));
+            var item = Rect(content, name, new Vector2(62f + i * 125f, 0f), new Vector2(125f, 100f));
+            item.anchorMin = new Vector2(0f, 0.5f);
+            item.anchorMax = new Vector2(0f, 0.5f);
             var bg = item.gameObject.AddComponent<Image>();
             bg.color = new Color(0f, 0f, 0f, 0f);
             var b = item.gameObject.AddComponent<Button>();
@@ -529,19 +569,21 @@ public class UI : MonoBehaviour
             Image ic;
             if (name == "Smoothing")
             {
-                smoothVal = Label(item, "30", 30, Ink, new Vector2(0f, 22f), new Vector2(90f, 34f));
+                smoothVal = Label(item, "30", 28, Ink, new Vector2(0f, 16f), new Vector2(90f, 34f));
                 ic = null;
             }
-            else ic = Glyph(item, icons[i], new Vector2(0f, 22f), 40f, Ink);
-            var tl = Label(item, name, 15, TextDim, new Vector2(0f, -30f), new Vector2(140f, 22f));
+            else ic = Glyph(item, icons[i], new Vector2(0f, 16f), 37f, Ink);
+            var tl = Label(item, name, 19, TextDim, new Vector2(0f, -30f), new Vector2(125f, 24f));
             b.onClick.AddListener(() => Tool(name));
             toolButtons.Add(b);
             toolIcons.Add(ic);
             toolLabels.Add(tl);
         }
-        content.sizeDelta = new Vector2(tools.Length * 152f + 40f, 136f);
+        content.sizeDelta = new Vector2(tools.Length * 125f + 40f, 100f);
+        content.anchoredPosition = Vector2.zero;
+        sr.horizontalNormalizedPosition = 0f;
 
-        toastText = Label(editorPage.transform, "", 19, new Color(Ink.r, Ink.g, Ink.b, 0f), new Vector2(0f, -292f), new Vector2(900f, 34f));
+        toastText = Label(editorPage.transform, "", 19, new Color(Ink.r, Ink.g, Ink.b, 0f), new Vector2(0f, -236f), new Vector2(900f, 30f));
     }
 
     public void RefreshSelection()
@@ -560,9 +602,9 @@ public class UI : MonoBehaviour
         for (int i = 0; i < railIcons.Count; i++)
         {
             if (railIcons[i] == null) continue;
-            railIcons[i].color = App.I.selectMode == i ? Accent : Ink;
+            railIcons[i].color = Color.white;
             var bg = railIcons[i].transform.parent.GetComponent<Image>();
-            if (bg != null) bg.color = App.I.selectMode == i ? new Color(0.24f, 0.24f, 0.24f, 1f) : new Color(0f, 0f, 0f, 0f);
+            if (bg != null) bg.color = App.I.selectMode == i ? new Color(0.20f, 0.20f, 0.20f, 1f) : new Color(0.169f, 0.169f, 0.169f, 1f);
         }
     }
 
@@ -738,16 +780,17 @@ public class UI : MonoBehaviour
         searchField.onValueChanged.AddListener(FilterShapes);
 
         Label(img.transform, "Shapes", 17, TextDim, new Vector2(-600f, 130f), new Vector2(300f, 26f), TextAnchor.MiddleLeft);
-        string[] kinds = { "cube", "sphere", "cylinder", "plane", "pyramid", "torus" };
+        string[] kinds = { "shape_cube", "shape_sphere", "shape_cylinder", "shape_plane", "shape_pyramid", "shape_torus" };
         for (int i = 0; i < kinds.Length; i++)
         {
             var k = kinds[i];
             var card = RoundPanel(img.transform, new Vector2(-660f + i * 230f, 20f), new Vector2(196f, 150f), Panel2, 16);
             var b = card.gameObject.AddComponent<Button>();
-            b.onClick.AddListener(() => { SheetSet(shapeSheet, false); PushUndo(); App.I.Add(k); RefreshUndo(); Toast(k + " added"); });
+            var kindName = k.Replace("shape_", "");
+            b.onClick.AddListener(() => { SheetSet(shapeSheet, false); PushUndo(); App.I.Add(kindName); RefreshUndo(); Toast(kindName + " added"); });
             if (rig == null) rig = gameObject.AddComponent<PreviewRig>();
-            rig.Attach(card.transform, k, new Vector2(0f, 16f), new Vector2(150f, 96f));
-            Label(card.transform, char.ToUpper(k[0]) + k.Substring(1), 16, Ink, new Vector2(0f, -52f), new Vector2(180f, 24f));
+            rig.Attach(card.transform, k.Replace("shape_", ""), new Vector2(0f, 16f), new Vector2(150f, 96f));
+            Label(card.transform, char.ToUpper(k.Replace("shape_", "")[0]) + k.Replace("shape_", "").Substring(1), 16, Ink, new Vector2(0f, -52f), new Vector2(180f, 24f));
             shapeCards.Add(card.gameObject);
             shapeNames.Add(k);
         }
