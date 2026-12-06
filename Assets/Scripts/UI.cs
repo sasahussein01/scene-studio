@@ -834,7 +834,7 @@ public class UI : MonoBehaviour
             float x = -484f + i * 169f;
             var circ = Rect(matSheet.transform, "Swatch", new Vector2(x, 68.5f), new Vector2(67f, 67f));
             var ci = circ.gameObject.AddComponent<Image>();
-            ci.sprite = Round(34);
+            ci.sprite = IconGen.Get("material");
             ci.color = i == 0 ? new Color(0.72f, 0.74f, 0.78f) : new Color(0.9f, 0.9f, 0.92f);
             var cb2 = circ.gameObject.AddComponent<Button>();
             cb2.targetGraphic = ci;
