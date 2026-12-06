@@ -88,6 +88,50 @@ public class App : MonoBehaviour
         world = new GameObject("Scene").transform;
         gizmoRoot = new GameObject("Gizmos").transform;
         BuildGrid();
+        ApplyViewport();
+        dist = FitRadius(3.2f);
+        UpdateCamera();
+    }
+
+    // The 3D view sits in the area the UI leaves free: right of the primitive rail and
+    // above the bottom toolbar, so nothing in the scene is ever drawn under a panel.
+    public const float ViewLeft = 0.072f;
+    public const float ViewBottom = 0.165f;
+
+    public void ApplyViewport()
+    {
+        if (cam == null) return;
+        cam.rect = new UnityEngine.Rect(ViewLeft, ViewBottom, 1f - ViewLeft, 1f - ViewBottom);
+    }
+
+    // Distance at which a sphere of the given radius fits inside the current viewport,
+    // horizontally and vertically, with a small margin.
+    public float FitRadius(float radius)
+    {
+        float vf = cam.fieldOfView * Mathf.Deg2Rad;
+        float hf = 2f * Mathf.Atan(Mathf.Tan(vf * 0.5f) * Mathf.Max(cam.aspect, 0.2f));
+        float dv = radius / Mathf.Sin(vf * 0.5f);
+        float dh = radius / Mathf.Sin(hf * 0.5f);
+        return Mathf.Max(dv, dh) * 1.12f;
+    }
+
+    public void FitToNodes()
+    {
+        if (nodes.Count == 0)
+        {
+            target = Vector3.zero;
+            dist = FitRadius(3.2f);
+            UpdateCamera();
+            return;
+        }
+        var b = new Bounds(nodes[0].transform.position, Vector3.zero);
+        foreach (var n in nodes)
+        {
+            if (n.rend != null) b.Encapsulate(n.rend.bounds);
+            else b.Encapsulate(n.transform.position);
+        }
+        target = b.center;
+        dist = FitRadius(Mathf.Max(b.extents.magnitude, 1.2f));
         UpdateCamera();
     }
 
