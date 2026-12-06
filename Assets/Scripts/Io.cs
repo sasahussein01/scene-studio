@@ -154,6 +154,7 @@ public static class Io
             App.I.nodes.Add(n);
             App.I.Select(n);
             var rig = RigView.Attach(holder);
+            if (rig != null && UI.Inst != null) UI.Inst.ShowTimeline(rig, RigView.Show);
             if (rig != null) return "Imported " + holder.name + ": " + rig.BoneCount + " bones, " + rig.ClipCount + " clips";
             return "Imported " + holder.name;
         }
