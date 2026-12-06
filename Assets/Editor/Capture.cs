@@ -222,6 +222,100 @@ public static class Capture
         };
     }
 
+    public static void AuthorProof()
+    {
+        RigAssets.Ensure();
+        var appGo = new GameObject("App");
+        var app = appGo.AddComponent<App>();
+        typeof(App).GetMethod("Awake", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(app, null);
+        var uiGo = new GameObject("UI");
+        var ui = uiGo.AddComponent<UI>();
+        typeof(UI).GetMethod("Awake", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(ui, null);
+        foreach (var mr in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+            if (mr != null && mr.gameObject.name != "Grid") Object.DestroyImmediate(mr.gameObject);
+        var a = App.I;
+        a.nodes.Clear();
+        Priv(ui, "NewProject", (string)null);
+        var capRt = new RenderTexture(1600, 720, 24);
+        a.cam.targetTexture = capRt;
+        var canvas = Object.FindFirstObjectByType<Canvas>();
+        SetLayer(canvas.gameObject, 5);
+        var uiCamGo = new GameObject("UICam");
+        uiCam = uiCamGo.AddComponent<Camera>();
+        uiCam.orthographic = true; uiCam.orthographicSize = 360f; uiCam.clearFlags = CameraClearFlags.Depth;
+        uiCam.cullingMask = 1 << 5; uiCam.depth = 10f; uiCam.nearClipPlane = 0.1f; uiCam.farClipPlane = 100f;
+        uiCam.transform.position = new Vector3(0f, 0f, -1f);
+        canvas.renderMode = RenderMode.ScreenSpaceCamera; canvas.worldCamera = uiCam; canvas.planeDistance = 10f;
+        uiCam.targetTexture = capRt;
+        var task = Io.ImportGLB("/downloads/rig_Fox.glb");
+        EditorApplication.update += () =>
+        {
+            if (!task.IsCompleted) return;
+            Debug.Log("AUTH result: " + task.Result);
+            a.yaw = 35f; a.pitch = 15f;
+            a.FitToNodes();
+            a.dist *= 0.55f;
+            var rv = RigView.Current;
+            var slF = (UnityEngine.UI.Slider[])typeof(UI).GetField("boneSl", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(ui);
+            rv.SelectClip(rv.clips.Count);
+            Canvas.ForceUpdateCanvases(); Priv(ui, "LateUpdate");
+            int bi = 0;
+            for (int i = 0; i < rv.bones.Length; i++) { Debug.Log("AUTH bone " + i + " " + rv.bones[i].name); if (rv.bones[i].name.ToLower().Contains("leg") && bi == 0) bi = i; }
+            // simulate a tap on the joint
+            a.UpdateCamera(); Canvas.ForceUpdateCanvases();
+            var sp = a.cam.WorldToScreenPoint(rv.bones[bi].position);
+            int picked = rv.PickBone(new Vector2(sp.x + 6f, sp.y - 5f));
+            Debug.Log("AUTH tap pick expected " + bi + " got " + picked + " name " + (picked >= 0 ? rv.bones[picked].name : "-"));
+            rv.Select(picked);
+            Canvas.ForceUpdateCanvases(); Priv(ui, "LateUpdate");
+            Shot("au_sel", a.cam);
+            rv.Seek(0.5f);
+            Priv(ui, "LateUpdate");
+            slF[0].value = 70f;
+            rv.SetKey(bi);
+            var qA = rv.bones[bi].localRotation; var pA = rv.bones[bi].localPosition;
+            rv.Seek(1.5f);
+            Priv(ui, "LateUpdate");
+            slF[1].value = -50f;
+            rv.SetKey(bi);
+            var qB = rv.bones[bi].localRotation; var pB = rv.bones[bi].localPosition;
+            Debug.Log("AUTH keyA q=" + qA.ToString("F6") + " keyB q=" + qB.ToString("F6"));
+            rv.Seek(0f); Canvas.ForceUpdateCanvases(); Priv(ui, "LateUpdate");
+            Debug.Log("AUTH t=0.00 q=" + rv.bones[bi].localRotation.ToString("F6"));
+            Shot("au_t0", a.cam);
+            rv.Seek(0.5f); Canvas.ForceUpdateCanvases(); Priv(ui, "LateUpdate");
+            var q1 = rv.bones[bi].localRotation;
+            Debug.Log("AUTH t=0.50 q=" + q1.ToString("F6") + " exact=" + (q1 == qA && rv.bones[bi].localPosition == pA));
+            Shot("au_a", a.cam);
+            rv.Seek(1.0f); Canvas.ForceUpdateCanvases(); Priv(ui, "LateUpdate");
+            Debug.Log("AUTH t=1.00 q=" + rv.bones[bi].localRotation.ToString("F6"));
+            Shot("au_mid", a.cam);
+            rv.Seek(1.5f); Canvas.ForceUpdateCanvases(); Priv(ui, "LateUpdate");
+            var q2 = rv.bones[bi].localRotation;
+            Debug.Log("AUTH t=1.50 q=" + q2.ToString("F6") + " exact=" + (q2 == qB && rv.bones[bi].localPosition == pB));
+            Shot("au_b", a.cam);
+            // scrub back many times
+            bool allExact = true;
+            for (int n = 0; n < 50; n++)
+            {
+                rv.Seek(n % 2 == 0 ? 0.5f : 1.5f); rv.Seek(Random.Range(0f, 3f));
+                rv.Seek(0.5f); if (rv.bones[bi].localRotation != qA) allExact = false;
+                rv.Seek(Random.Range(0f, 3f));
+                rv.Seek(1.5f); if (rv.bones[bi].localRotation != qB) allExact = false;
+            }
+            Debug.Log("AUTH 100 scrub-backs exact=" + allExact);
+            rv.Seek(0.5f); Canvas.ForceUpdateCanvases(); Priv(ui, "LateUpdate");
+            Shot("au_a2", a.cam);
+            // play the user's keys
+            rv.time = 0f; rv.playing = true;
+            for (int n = 0; n < 40; n++) { rv.time += 0.05f; rv.Sample(); }
+            Debug.Log("AUTH played to t=" + rv.time.ToString("F2"));
+            rv.playing = false;
+            Debug.Log("AUTH done");
+            EditorApplication.Exit(0);
+        };
+    }
+
     public static void ExportProof()
     {
         var appGo = new GameObject("App");
