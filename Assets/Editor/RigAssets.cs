@@ -8,6 +8,7 @@ public static class RigAssets
     {
         Make("MatBoneLine", new Color(0.35f, 0.80f, 1f));
         Make("MatBoneDot", new Color(1f, 0.78f, 0.2f));
+        Make("MatBoneSel", new Color(0.25f, 1f, 0.45f));
         AssetDatabase.SaveAssets();
     }
 
