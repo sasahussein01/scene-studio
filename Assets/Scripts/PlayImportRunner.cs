@@ -26,6 +26,7 @@ public class PlayImportRunner : MonoBehaviour
         a.Add("sphere", new Vector3(1.2f, 0.5f, 0f));
         a.Add("torus", new Vector3(0f, 0.4f, 1.4f));
         sb.Append("before=" + a.nodes.Count + "; ");
+        Log("step start nodes=" + a.nodes.Count);
 
         var exp = Io.ExportGLB();
         while (!exp.IsCompleted) yield return null;
@@ -43,6 +44,7 @@ public class PlayImportRunner : MonoBehaviour
         }
         string path = msg.Substring(msg.IndexOf('\n') + 1).Trim();
         sb.Append("glbBytes=" + new FileInfo(path).Length + "; ");
+        Log("exported " + path);
 
         a.Clear();
         sb.Append("afterClear=" + a.nodes.Count + "; ");
@@ -56,6 +58,7 @@ public class PlayImportRunner : MonoBehaviour
             yield break;
         }
         sb.Append("import=[" + imp.Result + "]; ");
+        Log("import returned");
 
         int meshes = 0, verts = 0;
         foreach (var n in a.nodes)
@@ -76,12 +79,18 @@ public class PlayImportRunner : MonoBehaviour
         return e.GetType().Name + ": " + e.Message;
     }
 
+    static void Log(string m)
+    {
+        System.IO.File.AppendAllText("/downloads/playimport.txt", m + "\n");
+    }
+
     static void Finish(System.Text.StringBuilder sb, bool ok, string why)
     {
         if (why != null) sb.Append(why + "; ");
         Ok = ok;
         sb.Append(ok ? "PLAYIMPORT OK" : "PLAYIMPORT FAIL");
         Report = sb.ToString();
+        Log(Report);
         Finished = true;
     }
 
