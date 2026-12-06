@@ -8,6 +8,7 @@ public class BuildScript
 {
     public static void BuildAndroid()
     {
+        RigAssets.Ensure();
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         System.IO.Directory.CreateDirectory(Application.dataPath + "/Scenes");
         EditorSceneManager.SaveScene(scene, "Assets/Scenes/Main.unity");
