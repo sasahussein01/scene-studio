@@ -848,8 +848,13 @@ public partial class UI : MonoBehaviour
         var c2 = RoundPanel(img.transform, new Vector2(-361f, -253f), new Vector2(216f, 213f), Panel2, 16);
         var cb2 = c2.gameObject.AddComponent<Button>();
         cb2.onClick.AddListener(() => { SheetSet(shapeSheet, false); OpenFileSheet("glb"); });
-        var imp = Glyph(c2.transform, "chevron", new Vector2(0f, 21f), 46f, Ink);
-        if (imp != null) imp.rectTransform.localEulerAngles = new Vector3(0f, 0f, 90f);
+        Glyph(c2.transform, "import", new Vector2(0f, 21f), 52f, Ink);
+
+        var c3 = RoundPanel(img.transform, new Vector2(-118f, -253f), new Vector2(216f, 213f), Panel2, 16);
+        var cb3 = c3.gameObject.AddComponent<Button>();
+        cb3.onClick.AddListener(() => { SheetSet(shapeSheet, false); OpenAssets(1); });
+        Glyph(c3.transform, "shape_pyramid", new Vector2(0f, 21f), 61f, Ink);
+        Label(c3.transform, "Models", 21, Ink, new Vector2(0f, -35f), new Vector2(200f, 30f));
         Label(c2.transform, "Import", 21, Ink, new Vector2(0f, -35f), new Vector2(200f, 30f));
 
         shapeSheet.SetActive(false);
