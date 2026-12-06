@@ -5,7 +5,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
 
-public class UI : MonoBehaviour
+public partial class UI : MonoBehaviour
 {
     public static UI I;
     public bool Editing { get; private set; }
@@ -72,6 +72,7 @@ public class UI : MonoBehaviour
         BuildShapeSheet();
         BuildListSheet();
         BuildFileSheet();
+        BuildAssetPage();
         ShowStart();
     }
 
@@ -389,7 +390,7 @@ public class UI : MonoBehaviour
 
     void RefreshProjects(RectTransform content)
     {
-        for (int i = content.childCount - 1; i >= 0; i--) Destroy(content.GetChild(i).gameObject);
+        for (int i = content.childCount - 1; i >= 0; i--) Kill(content.GetChild(i).gameObject);
         var list = Io.List();
         float y = -4f;
         if (list.Count == 0)
@@ -732,7 +733,7 @@ public class UI : MonoBehaviour
     void RefreshList()
     {
         var old = listSheet.transform.Find("Rows");
-        if (old != null) Destroy(old.gameObject);
+        if (old != null) Kill(old.gameObject);
         var rows = Rect(listSheet.transform, "Rows", new Vector2(0f, -30f), new Vector2(520f, 340f));
         var sr = rows.gameObject.AddComponent<ScrollRect>();
         var inner = Rect(rows, "Content", Vector2.zero, new Vector2(520f, 340f));
@@ -925,7 +926,7 @@ public class UI : MonoBehaviour
                 texSwatch = Panel(cell.transform, new Vector2(0f, 8f), new Vector2(46f, 46f), Panel2);
                 var tbtn = texSwatch.gameObject.AddComponent<Button>();
                 tbtn.targetGraphic = texSwatch;
-                tbtn.onClick.AddListener(() => OpenFileSheet("img"));
+                tbtn.onClick.AddListener(() => OpenAssets(0));
             }
             else if (i == 2 || i == 3)
             {
@@ -1124,7 +1125,7 @@ public class UI : MonoBehaviour
         fileMode = mode;
         fileSheet.SetActive(true);
         var old = fileSheet.transform.Find("List");
-        if (old != null) Destroy(old.gameObject);
+        if (old != null) Kill(old.gameObject);
         var listRoot = Rect(fileSheet.transform, "List", new Vector2(0f, -30f), new Vector2(840f, 460f));
         var sr = listRoot.gameObject.AddComponent<ScrollRect>();
         var inner = Rect(listRoot, "Content", Vector2.zero, new Vector2(840f, 460f));
@@ -1185,6 +1186,13 @@ public class UI : MonoBehaviour
         var d = App.I.Snapshot();
         Io.Save(d, Io.CaptureThumb(512));
         Toast("Saved " + d.nodes.Count + " objects");
+    }
+
+    // the editor has no frame loop to defer Destroy to, so the capture harness needs immediate
+    static void Kill(GameObject go)
+    {
+        if (go == null) return;
+        if (Application.isPlaying) Destroy(go); else DestroyImmediate(go);
     }
 
     public void Toast(string msg)
