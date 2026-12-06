@@ -6,9 +6,47 @@ using UnityEngine;
 
 public class BuildScript
 {
+    // glTFast builds its materials at runtime from its own shaders, so nothing in the
+    // scene references them and the player build strips them: the model then renders
+    // magenta. Pin every glTFast shader into Always Included Shaders before building.
+    static void IncludeGltfShaders()
+    {
+        var gsPath = "ProjectSettings/GraphicsSettings.asset";
+        var objs = AssetDatabase.LoadAllAssetsAtPath(gsPath);
+        if (objs == null || objs.Length == 0) { Debug.LogError("BUILD no GraphicsSettings.asset"); return; }
+        var so = new SerializedObject(objs[0]);
+        var arr = so.FindProperty("m_AlwaysIncludedShaders");
+        if (arr == null) { Debug.LogError("BUILD no m_AlwaysIncludedShaders"); return; }
+        var have = new System.Collections.Generic.HashSet<string>();
+        for (int i = 0; i < arr.arraySize; i++)
+        {
+            var sh = arr.GetArrayElementAtIndex(i).objectReferenceValue as Shader;
+            if (sh != null) have.Add(sh.name);
+        }
+        int added = 0;
+        foreach (var guid in AssetDatabase.FindAssets("t:Shader"))
+        {
+            var path = AssetDatabase.GUIDToAssetPath(guid);
+            if (path == null) continue;
+            var lower = path.ToLowerInvariant();
+            if (!lower.Contains("gltfast") && !lower.Contains("gltf")) continue;
+            var sh = AssetDatabase.LoadAssetAtPath<Shader>(path);
+            if (sh == null || have.Contains(sh.name)) continue;
+            arr.InsertArrayElementAtIndex(arr.arraySize);
+            arr.GetArrayElementAtIndex(arr.arraySize - 1).objectReferenceValue = sh;
+            have.Add(sh.name);
+            added++;
+            Debug.Log("BUILD included shader " + sh.name + " from " + path);
+        }
+        so.ApplyModifiedProperties();
+        AssetDatabase.SaveAssets();
+        Debug.Log("BUILD always-included shaders added: " + added + ", total " + arr.arraySize);
+    }
+
     public static void BuildAndroid()
     {
         RigAssets.Ensure();
+        IncludeGltfShaders();
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         System.IO.Directory.CreateDirectory(Application.dataPath + "/Scenes");
         EditorSceneManager.SaveScene(scene, "Assets/Scenes/Main.unity");
@@ -23,8 +61,8 @@ public class BuildScript
         PlayerSettings.Android.forceInternetPermission = true;
         PlayerSettings.stripEngineCode = true;
         PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.Android, ManagedStrippingLevel.Medium);
-        PlayerSettings.Android.bundleVersionCode = 11;
-        PlayerSettings.bundleVersion = "1.4.0";
+        PlayerSettings.Android.bundleVersionCode = 12;
+        PlayerSettings.bundleVersion = "1.4.1";
         EditorUserBuildSettings.androidCreateSymbols = AndroidCreateSymbols.Disabled;
 
         var opts = new BuildPlayerOptions
