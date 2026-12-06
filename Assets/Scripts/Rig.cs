@@ -7,6 +7,37 @@ using UnityEngine;
 public class RigView : MonoBehaviour
 {
     public static bool Show = true;
+    public static RigView Current;
+    public List<AnimationClip> clips = new List<AnimationClip>();
+    public int cur;
+    public bool playing;
+    public float time;
+    public float Length { get { return clips.Count > 0 && clips[cur] != null ? Mathf.Max(0.01f, clips[cur].length) : 1f; } }
+
+    public void SelectClip(int i)
+    {
+        if (clips.Count == 0) return;
+        cur = Mathf.Clamp(i, 0, clips.Count - 1);
+        time = 0f;
+        Sample();
+    }
+    public void Seek(float t) { time = Mathf.Clamp(t, 0f, Length); Sample(); }
+    public void TogglePlay() { playing = !playing; }
+    public void Sample()
+    {
+        if (clips.Count == 0 || clips[cur] == null) return;
+        clips[cur].SampleAnimation(anim != null ? anim.gameObject : gameObject, time);
+        Refresh();
+    }
+    void Update()
+    {
+        if (playing && clips.Count > 0)
+        {
+            time += Time.deltaTime;
+            if (time > Length) time -= Length;
+            Sample();
+        }
+    }
     public static readonly List<RigView> All = new List<RigView>();
 
     public Transform[] bones;
@@ -48,6 +79,13 @@ public class RigView : MonoBehaviour
         if (set.Count == 0) return null;
         var v = root.AddComponent<RigView>();
         v.anim = root.GetComponentInChildren<Animation>(true);
+        if (v.anim != null)
+        {
+            v.anim.playAutomatically = false;
+            v.anim.Stop();
+            foreach (AnimationState st in v.anim) if (st.clip != null) v.clips.Add(st.clip);
+        }
+        Current = v;
         v.bones = new List<Transform>(set).ToArray();
         v.Build(set);
         All.Add(v);
@@ -87,7 +125,7 @@ public class RigView : MonoBehaviour
         Refresh();
     }
 
-    void OnDestroy() { All.Remove(this); }
+    void OnDestroy() { All.Remove(this); if (Current == this) Current = null; }
 
     public static void SetShow(bool on)
     {
