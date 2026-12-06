@@ -70,6 +70,13 @@ public static class Capture
         Canvas.ForceUpdateCanvases();
         Shot("editor_material", cam);
 
+        Priv(ui, "Tool", "Material");
+        a.Select(a.nodes[1]);
+        a.SetSegments(a.nodes[1], 8);
+        Priv(ui, "ToggleMeshSheet");
+        Canvas.ForceUpdateCanvases();
+        Shot("editor_mesh", cam);
+
         Debug.Log("CAPTURE OK");
         EditorApplication.Exit(0);
     }
