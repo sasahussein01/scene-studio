@@ -309,34 +309,34 @@ public class UI : MonoBehaviour
         rt.offsetMin = Vector2.zero; rt.offsetMax = Vector2.zero;
         startPage.AddComponent<Image>().color = Bg;
 
-        var pro = RoundPanel(startPage.transform, new Vector2(-742f, 318f), new Vector2(58f, 26f), Accent, 8);
-        Label(pro.transform, "PRO", 14, new Color(0.13f, 0.11f, 0.08f), Vector2.zero, new Vector2(58f, 26f));
+        var pro = RoundPanel(startPage.transform, new Vector2(-674f, 319f), new Vector2(68f, 38f), Accent, 10);
+        Label(pro.transform, "PRO", 18, new Color(0.13f, 0.11f, 0.08f), Vector2.zero, new Vector2(68f, 38f));
 
-        var np = RoundPanel(startPage.transform, new Vector2(0f, 296f), new Vector2(460f, 76f), Blue, 16);
+        var np = RoundPanel(startPage.transform, new Vector2(-16f, 313f), new Vector2(402f, 75f), Blue, 14);
         var npb = np.gameObject.AddComponent<Button>();
         npb.onClick.AddListener(() => NewProject(null));
-        Glyph(np.transform, "plus", new Vector2(-170f, 0f), 26f, Color.white);
-        Label(np.transform, "New Project", 30, Color.white, new Vector2(14f, 0f), new Vector2(320f, 40f));
+        Glyph(np.transform, "plus", new Vector2(-150f, 0f), 30f, Color.white);
+        Label(np.transform, "New Project", 34, Color.white, new Vector2(16f, 0f), new Vector2(300f, 44f));
 
         IconBtn(startPage.transform, new Vector2(744f, 300f), 44f, "gear", ShowSettings);
 
-        Label(startPage.transform, "Recommended for you", 20, TextDim, new Vector2(-492f, 232f), new Vector2(500f, 30f), TextAnchor.MiddleLeft);
+        Label(startPage.transform, "Recommended for you", 22, Ink, new Vector2(-460f, 235f), new Vector2(500f, 30f), TextAnchor.MiddleLeft);
 
         string[] kinds = { "shape_cube", "shape_sphere", "shape_cylinder", "shape_plane", "shape_pyramid", "shape_torus" };
         for (int i = 0; i < kinds.Length; i++)
         {
             var k = kinds[i];
             var plain = k.Replace("shape_", "");
-            var card = RoundPanel(startPage.transform, new Vector2(-680f + i * 232f, 140f), new Vector2(196f, 130f), Panel2, 16);
+            var card = RoundPanel(startPage.transform, new Vector2(-595f + i * 236f, 88f), new Vector2(220f, 215f), Panel2, 14);
             var b = card.gameObject.AddComponent<Button>();
             b.onClick.AddListener(() => NewProject(plain));
-            Glyph(card.transform, k, new Vector2(0f, 16f), 52f, Ink);
-            Label(card.transform, char.ToUpper(plain[0]) + plain.Substring(1), 16, Ink, new Vector2(0f, -42f), new Vector2(180f, 24f));
+            Glyph(card.transform, k, new Vector2(0f, 24f), 52f, Ink);
+            Label(card.transform, char.ToUpper(plain[0]) + plain.Substring(1), 20, Ink, new Vector2(0f, -58f), new Vector2(200f, 26f));
         }
 
-        Label(startPage.transform, "Projects", 20, TextDim, new Vector2(-542f, 40f), new Vector2(400f, 30f), TextAnchor.MiddleLeft);
+        Label(startPage.transform, "Projects", 22, Ink, new Vector2(-560f, -85f), new Vector2(400f, 30f), TextAnchor.MiddleLeft);
 
-        var listRoot = Rect(startPage.transform, "Projects", new Vector2(0f, -150f), new Vector2(1480f, 320f));
+        var listRoot = Rect(startPage.transform, "Projects", new Vector2(0f, -240f), new Vector2(1480f, 230f));
         var sr = listRoot.gameObject.AddComponent<ScrollRect>();
         var content = Rect(listRoot, "Content", Vector2.zero, new Vector2(1480f, 320f));
         content.anchorMin = new Vector2(0f, 1f); content.anchorMax = new Vector2(1f, 1f); content.pivot = new Vector2(0.5f, 1f);
@@ -345,13 +345,13 @@ public class UI : MonoBehaviour
         listRoot.gameObject.AddComponent<RectMask2D>();
         RefreshProjects(content);
 
-        IconBtn(startPage.transform, new Vector2(756f, 170f), 44f, "chevron", null);
-        IconBtn(startPage.transform, new Vector2(756f, 110f), 44f, "square", null);
-        IconBtn(startPage.transform, new Vector2(756f, 50f), 44f, "dots", null);
+        IconBtn(startPage.transform, new Vector2(750f, 202f), 40f, "chevron", null);
+        IconBtn(startPage.transform, new Vector2(748f, 3f), 36f, "square", null);
+        IconBtn(startPage.transform, new Vector2(748f, -200f), 40f, "dots", null);
 
-        var banner = RoundPanel(startPage.transform, new Vector2(0f, -326f), new Vector2(1480f, 58f), Panel2, 14);
-        Glyph(banner.transform, "sparkle", new Vector2(-700f, 0f), 24f, Accent);
-        Label(banner.transform, "Pick a shape to drop it in front of the camera, then drag the arrows to move it.", 17, TextDim, new Vector2(-10f, 0f), new Vector2(1300f, 30f), TextAnchor.MiddleLeft);
+        var banner = Rect(startPage.transform, "Banner", new Vector2(0f, -305f), new Vector2(1480f, 70f));
+        Glyph(banner, "sparkle", new Vector2(-330f, 0f), 34f, Ink);
+        Label(banner, "Try it early: background removal,\nfocus effect & more", 24, TextDim, new Vector2(40f, 0f), new Vector2(620f, 60f), TextAnchor.MiddleLeft);
 
         toastText = Label(canvas.transform, "", 20, new Color(Ink.r, Ink.g, Ink.b, 0f), new Vector2(0f, 250f), new Vector2(900f, 34f));
     }
@@ -558,7 +558,9 @@ public class UI : MonoBehaviour
         content.anchoredPosition = Vector2.zero;
         sr.horizontalNormalizedPosition = 0f;
 
-        toastText = Label(editorPage.transform, "", 19, new Color(Ink.r, Ink.g, Ink.b, 0f), new Vector2(0f, -170f), new Vector2(900f, 30f));
+        // No toast in the editor: anything floating here lands on the viewport content.
+        // Feedback during editing is off until it has a row of its own inside the bar.
+        toastText = null;
     }
 
     public void RefreshSelection()
