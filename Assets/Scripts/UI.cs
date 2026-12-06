@@ -288,12 +288,12 @@ public class UI : MonoBehaviour
         return b;
     }
 
-    Button IconBtn(Transform parent, Vector2 pos, float side, string icon, Action onClick, bool active = false, int radius = 14)
+    Button IconBtn(Transform parent, Vector2 pos, float side, string icon, Action onClick, bool active = false, int radius = 14, float glyphScale = 0.52f)
     {
         var img = RoundPanel(parent, pos, new Vector2(side, side), active ? new Color(0.24f, 0.24f, 0.24f, 1f) : new Color(0f, 0f, 0f, 0f), radius);
         var b = img.gameObject.AddComponent<Button>();
         b.targetGraphic = img;
-        Glyph(img.transform, icon, Vector2.zero, side * 0.52f, active ? Accent : Ink);
+        Glyph(img.transform, icon, Vector2.zero, side * glyphScale, active ? Accent : Ink);
         img.gameObject.AddComponent<PressFx>();
         if (onClick != null) b.onClick.AddListener(() => onClick());
         return b;
@@ -498,17 +498,19 @@ public class UI : MonoBehaviour
             b.targetGraphic = block;
             block.gameObject.AddComponent<PressFx>();
             // the pack's mode glyphs are already tan, so they are never tinted
-            var ic = Glyph(block.transform, modeIcons[i], Vector2.zero, 33f, Color.white);
+            // rect sized so the drawn glyph is 50 reference px (the sprites are cropped tight)
+            float[] glyphRect = { 43f, 47f, 47f, 47f };
+            var ic = Glyph(block.transform, modeIcons[i], Vector2.zero, glyphRect[i], Color.white);
             ic.raycastTarget = false;
             int idx = i;
             b.onClick.AddListener(() => App.I.SetSelectMode(idx));
             railIcons.Add(ic);
         }
         // home sits at the top of the rail column, as in the reference
-        IconBtn(rail.transform, new Vector2(0f, 305f), 38f, "home", ShowStart);
+        IconBtn(rail.transform, new Vector2(0f, 305f), 40f, "home", ShowStart, false, 14, 1.1f);
 
-        undoBtn = IconBtn(editorPage.transform, new Vector2(-706f, -218f), 44f, "undo", Undo, false, 12);
-        redoBtn = IconBtn(editorPage.transform, new Vector2(-654f, -218f), 44f, "redo", Redo, false, 12);
+        undoBtn = IconBtn(editorPage.transform, new Vector2(-706f, -218f), 44f, "undo", Undo, false, 12, 0.91f);
+        redoBtn = IconBtn(editorPage.transform, new Vector2(-654f, -218f), 44f, "redo", Redo, false, 12, 0.91f);
 
         // selected-object pill, follows the object
         pill = Rect(editorPage.transform, "Pill", Vector2.zero, new Vector2(190f, 40f));
@@ -737,44 +739,60 @@ public class UI : MonoBehaviour
 
     void BuildShapeSheet()
     {
-        var img = RoundPanel(editorPage.transform, new Vector2(0f, -125f), new Vector2(1600f, 470f), new Color(0.11f, 0.11f, 0.11f, 1f), 0);
+        // full-screen page, measured off chrome/refs (search bar across the top, six shape
+        // cards, then the Custom row; no bottom bar behind it)
+        var img = RoundPanel(editorPage.transform, Vector2.zero, new Vector2(1600f, 720f), new Color(0.11f, 0.11f, 0.11f, 1f), 0);
         shapeSheet = img.gameObject;
-        IconBtn(img.transform, new Vector2(-740f, 200f), 44f, "chevron_back", () => SheetSet(shapeSheet, false), false, 12);
+        img.transform.SetAsLastSibling();
 
-        var field = RoundPanel(img.transform, new Vector2(-60f, 200f), new Vector2(900f, 54f), new Color(0.10f, 0.10f, 0.10f, 1f), 14);
-        Glyph(field.transform, "search", new Vector2(-410f, 0f), 22f, TextDim);
+        IconBtn(img.transform, new Vector2(-696f, 317f), 44f, "chevron_back", () => SheetSet(shapeSheet, false), false, 12, 0.78f);
+
+        var field = RoundPanel(img.transform, new Vector2(27f, 321f), new Vector2(760f, 61f), new Color(0.10f, 0.10f, 0.10f, 1f), 14);
+        Glyph(field.transform, "search", new Vector2(-345f, 0f), 26f, TextDim);
         searchField = field.gameObject.AddComponent<InputField>();
-        var textGo = Rect(field.transform, "Text", new Vector2(20f, 0f), new Vector2(820f, 40f));
+        var textGo = Rect(field.transform, "Text", new Vector2(30f, 0f), new Vector2(680f, 44f));
         var txt = textGo.gameObject.AddComponent<Text>();
-        txt.font = font; txt.fontSize = 18; txt.color = Ink;
+        txt.font = font; txt.fontSize = 20; txt.color = Ink;
         txt.alignment = TextAnchor.MiddleLeft; txt.supportRichText = false;
-        var phGo = Rect(field.transform, "Placeholder", new Vector2(20f, 0f), new Vector2(820f, 40f));
+        var phGo = Rect(field.transform, "Placeholder", new Vector2(30f, 0f), new Vector2(680f, 44f));
         var ph = phGo.gameObject.AddComponent<Text>();
-        ph.font = font; ph.fontSize = 18; ph.color = Dim; ph.text = "Search for 3D models";
+        ph.font = font; ph.fontSize = 20; ph.color = Dim; ph.text = "Search for 3D models";
         ph.alignment = TextAnchor.MiddleLeft;
         searchField.textComponent = txt;
         searchField.placeholder = ph;
         searchField.onValueChanged.AddListener(FilterShapes);
 
-        Label(img.transform, "Shapes", 17, TextDim, new Vector2(-600f, 130f), new Vector2(300f, 26f), TextAnchor.MiddleLeft);
+        Label(img.transform, "\u2713", 38, Ink, new Vector2(758f, 317f), new Vector2(70f, 54f));
+
+        Label(img.transform, "Shapes", 21, TextDim, new Vector2(-562f, 199f), new Vector2(300f, 30f), TextAnchor.MiddleLeft);
         string[] kinds = { "shape_cube", "shape_sphere", "shape_cylinder", "shape_plane", "shape_pyramid", "shape_torus" };
         for (int i = 0; i < kinds.Length; i++)
         {
             var k = kinds[i];
-            var card = RoundPanel(img.transform, new Vector2(-660f + i * 230f, 20f), new Vector2(196f, 150f), Panel2, 16);
+            var card = RoundPanel(img.transform, new Vector2(-604f + i * 243f, 63f), new Vector2(216f, 205f), Panel2, 16);
             var b = card.gameObject.AddComponent<Button>();
             var kindName = k.Replace("shape_", "");
             b.onClick.AddListener(() => { SheetSet(shapeSheet, false); PushUndo(); App.I.Add(kindName); RefreshUndo(); Toast(kindName + " added"); });
-            if (rig == null) rig = gameObject.AddComponent<PreviewRig>();
-            rig.Attach(card.transform, k.Replace("shape_", ""), new Vector2(0f, 16f), new Vector2(150f, 96f));
-            Label(card.transform, char.ToUpper(k.Replace("shape_", "")[0]) + k.Replace("shape_", "").Substring(1), 16, Ink, new Vector2(0f, -52f), new Vector2(180f, 24f));
+            Glyph(card.transform, k, new Vector2(0f, 13f), 61f, Ink);
+            Label(card.transform, char.ToUpper(kindName[0]) + kindName.Substring(1), 21, Ink, new Vector2(0f, -55f), new Vector2(200f, 30f));
             shapeCards.Add(card.gameObject);
             shapeNames.Add(k);
         }
 
-        Label(img.transform, "Custom", 17, TextDim, new Vector2(-600f, -78f), new Vector2(300f, 26f), TextAnchor.MiddleLeft);
-        Btn(img.transform, "Create", new Vector2(-660f, -155f), new Vector2(196f, 100f), Panel2, () => { SheetSet(shapeSheet, false); NewProject(null); }, 18, null, 16);
-        Btn(img.transform, "Import", new Vector2(-430f, -155f), new Vector2(196f, 100f), Panel2, () => { SheetSet(shapeSheet, false); OpenFileSheet("glb"); }, 18, null, 16);
+        Label(img.transform, "Custom", 21, TextDim, new Vector2(-562f, -112f), new Vector2(300f, 30f), TextAnchor.MiddleLeft);
+        var c1 = RoundPanel(img.transform, new Vector2(-604f, -253f), new Vector2(216f, 213f), Panel2, 16);
+        var cb1 = c1.gameObject.AddComponent<Button>();
+        cb1.onClick.AddListener(() => { SheetSet(shapeSheet, false); NewProject(null); });
+        Glyph(c1.transform, "shape_cube", new Vector2(0f, 21f), 61f, Ink);
+        Label(c1.transform, "Create", 21, Ink, new Vector2(0f, -35f), new Vector2(200f, 30f));
+
+        var c2 = RoundPanel(img.transform, new Vector2(-361f, -253f), new Vector2(216f, 213f), Panel2, 16);
+        var cb2 = c2.gameObject.AddComponent<Button>();
+        cb2.onClick.AddListener(() => { SheetSet(shapeSheet, false); OpenFileSheet("glb"); });
+        var imp = Glyph(c2.transform, "chevron", new Vector2(0f, 21f), 46f, Ink);
+        if (imp != null) imp.rectTransform.localEulerAngles = new Vector3(0f, 0f, 90f);
+        Label(c2.transform, "Import", 21, Ink, new Vector2(0f, -35f), new Vector2(200f, 30f));
+
         shapeSheet.SetActive(false);
     }
 
