@@ -304,4 +304,46 @@ public static class Prims
         m.RecalculateBounds();
         return m;
     }
+
+    // Partial torus: an arc in the XZ plane, centred on +X, sweeping `sweep` degrees.
+    public static Mesh Arc(float radius, float tube, float sweep, int seg, int side)
+    {
+        var m = new Mesh();
+        var verts = new Vector3[seg * side];
+        var norms = new Vector3[verts.Length];
+        var uv = new Vector2[verts.Length];
+        var tris = new int[seg * side * 6];
+        float half = sweep * 0.5f * Mathf.Deg2Rad;
+        for (int i = 0; i < seg; i++)
+        {
+            float u = -half + (i / (float)(seg - 1)) * 2f * half;
+            var center = new Vector3(Mathf.Cos(u) * radius, 0f, Mathf.Sin(u) * radius);
+            for (int j = 0; j < side; j++)
+            {
+                float w = j / (float)side * Mathf.PI * 2f;
+                var nrm = new Vector3(Mathf.Cos(u) * Mathf.Cos(w), Mathf.Sin(w), Mathf.Sin(u) * Mathf.Cos(w));
+                int k = i * side + j;
+                verts[k] = center + nrm * tube;
+                norms[k] = nrm;
+                uv[k] = new Vector2(i / (float)seg, j / (float)side);
+            }
+        }
+        int ti = 0;
+        for (int i = 0; i < seg - 1; i++)
+            for (int j = 0; j < side; j++)
+            {
+                int a = i * side + j;
+                int b = (i + 1) * side + j;
+                int c = (i + 1) * side + (j + 1) % side;
+                int d = i * side + (j + 1) % side;
+                tris[ti++] = a; tris[ti++] = b; tris[ti++] = c;
+                tris[ti++] = a; tris[ti++] = c; tris[ti++] = d;
+            }
+        m.vertices = verts;
+        m.normals = norms;
+        m.uv = uv;
+        m.triangles = tris;
+        m.RecalculateBounds();
+        return m;
+    }
 }
