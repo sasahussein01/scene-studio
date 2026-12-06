@@ -709,6 +709,11 @@ public partial class UI : MonoBehaviour
                 PushUndo(); app.GroupSelected(); RefreshUndo();
                 break;
             case "Pivot": app.TogglePivot(); break;
+            case "Rigging":
+                if (RigView.All.Count == 0) { Toast("No skeleton in this scene. Import a rigged GLB."); break; }
+                RigView.SetShow(!RigView.Show);
+                Toast(RigView.Show ? "Bones shown" : "Bones hidden");
+                break;
             case "Export": ExportGlb(); break;
         }
         RefreshToolbar();
