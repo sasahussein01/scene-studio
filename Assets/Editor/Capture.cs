@@ -222,7 +222,7 @@ public static class Capture
         };
     }
 
-    public static void AuthorProof()
+    public static void KeysProof()
     {
         RigAssets.Ensure();
         var appGo = new GameObject("App");
@@ -247,72 +247,91 @@ public static class Capture
         uiCam.transform.position = new Vector3(0f, 0f, -1f);
         canvas.renderMode = RenderMode.ScreenSpaceCamera; canvas.worldCamera = uiCam; canvas.planeDistance = 10f;
         uiCam.targetTexture = capRt;
+        Directory.CreateDirectory("/downloads");
+        var fox = File.ReadAllBytes("Assets/Resources/Samples/Fox.bytes");
+        File.WriteAllBytes("/downloads/rig_Fox.glb", fox);
         var task = Io.ImportGLB("/downloads/rig_Fox.glb");
+        string snapJson = null;
+        Quaternion qA = Quaternion.identity, qB = Quaternion.identity;
+        string boneName = null;
+        float started = 0f;
+        int stage = 0;
         EditorApplication.update += () =>
         {
-            if (!task.IsCompleted) return;
-            Debug.Log("AUTH result: " + task.Result);
-            a.yaw = 35f; a.pitch = 15f;
-            a.FitToNodes();
-            a.dist *= 0.55f;
-            var rv = RigView.Current;
-            var slF = (UnityEngine.UI.Slider[])typeof(UI).GetField("boneSl", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(ui);
-            rv.SelectClip(rv.clips.Count);
-            Canvas.ForceUpdateCanvases(); Priv(ui, "LateUpdate");
-            int bi = 0;
-            for (int i = 0; i < rv.bones.Length; i++) { Debug.Log("AUTH bone " + i + " " + rv.bones[i].name); if (rv.bones[i].name.ToLower().Contains("leg") && bi == 0) bi = i; }
-            // simulate a tap on the joint
-            a.UpdateCamera(); Canvas.ForceUpdateCanvases();
-            var sp = a.cam.WorldToScreenPoint(rv.bones[bi].position);
-            int picked = rv.PickBone(new Vector2(sp.x + 6f, sp.y - 5f));
-            Debug.Log("AUTH tap pick expected " + bi + " got " + picked + " name " + (picked >= 0 ? rv.bones[picked].name : "-"));
-            rv.Select(picked);
-            Canvas.ForceUpdateCanvases(); Priv(ui, "LateUpdate");
-            Shot("au_sel", a.cam);
-            rv.Seek(0.5f);
-            Priv(ui, "LateUpdate");
-            slF[0].value = 70f;
-            rv.SetKey(bi);
-            var qA = rv.bones[bi].localRotation; var pA = rv.bones[bi].localPosition;
-            rv.Seek(1.5f);
-            Priv(ui, "LateUpdate");
-            slF[1].value = -50f;
-            rv.SetKey(bi);
-            var qB = rv.bones[bi].localRotation; var pB = rv.bones[bi].localPosition;
-            Debug.Log("AUTH keyA q=" + qA.ToString("F6") + " keyB q=" + qB.ToString("F6"));
-            rv.Seek(0f); Canvas.ForceUpdateCanvases(); Priv(ui, "LateUpdate");
-            Debug.Log("AUTH t=0.00 q=" + rv.bones[bi].localRotation.ToString("F6"));
-            Shot("au_t0", a.cam);
-            rv.Seek(0.5f); Canvas.ForceUpdateCanvases(); Priv(ui, "LateUpdate");
-            var q1 = rv.bones[bi].localRotation;
-            Debug.Log("AUTH t=0.50 q=" + q1.ToString("F6") + " exact=" + (q1 == qA && rv.bones[bi].localPosition == pA));
-            Shot("au_a", a.cam);
-            rv.Seek(1.0f); Canvas.ForceUpdateCanvases(); Priv(ui, "LateUpdate");
-            Debug.Log("AUTH t=1.00 q=" + rv.bones[bi].localRotation.ToString("F6"));
-            Shot("au_mid", a.cam);
-            rv.Seek(1.5f); Canvas.ForceUpdateCanvases(); Priv(ui, "LateUpdate");
-            var q2 = rv.bones[bi].localRotation;
-            Debug.Log("AUTH t=1.50 q=" + q2.ToString("F6") + " exact=" + (q2 == qB && rv.bones[bi].localPosition == pB));
-            Shot("au_b", a.cam);
-            // scrub back many times
-            bool allExact = true;
-            for (int n = 0; n < 50; n++)
+            if (stage == 0)
             {
-                rv.Seek(n % 2 == 0 ? 0.5f : 1.5f); rv.Seek(Random.Range(0f, 3f));
-                rv.Seek(0.5f); if (rv.bones[bi].localRotation != qA) allExact = false;
-                rv.Seek(Random.Range(0f, 3f));
-                rv.Seek(1.5f); if (rv.bones[bi].localRotation != qB) allExact = false;
+                if (!task.IsCompleted) return;
+                var rv = RigView.Current;
+                if (rv == null) { Debug.LogError("KEYS no rig"); EditorApplication.Exit(1); return; }
+                rv.SelectClip(rv.clips.Count);
+                int bi = 0;
+                for (int i = 0; i < rv.bones.Length; i++) if (rv.bones[i].name == "b_LeftLeg01_015") bi = i;
+                boneName = rv.bones[bi].name;
+                rv.Select(bi);
+                rv.Seek(0.5f);
+                rv.bones[bi].localRotation = Quaternion.Euler(70f, 0f, 0f);
+                rv.SetKey(bi);
+                qA = rv.bones[bi].localRotation;
+                rv.Seek(1.5f);
+                rv.bones[bi].localRotation = Quaternion.Euler(-50f, 0f, 0f);
+                rv.SetKey(bi);
+                qB = rv.bones[bi].localRotation;
+                var d = App.I.Snapshot();
+                snapJson = JsonUtility.ToJson(d, true);
+                Debug.Log("KEYS authored bone=" + boneName + " A=" + qA.ToString("F6") + " B=" + qB.ToString("F6"));
+                Debug.Log("KEYS snapshot bytes=" + snapJson.Length + " hasRig=" + snapJson.Contains("rig") + " hasSrc=" + snapJson.Contains("src"));
+                File.WriteAllText("/tmp/keys_scene.json", snapJson);
+                App.I.Clear();
+                RigView.Current = null;
+                Debug.Log("KEYS scene cleared, nodes=" + App.I.nodes.Count);
+                stage = 1;
+                started = Time.realtimeSinceStartup;
+                return;
             }
-            Debug.Log("AUTH 100 scrub-backs exact=" + allExact);
-            rv.Seek(0.5f); Canvas.ForceUpdateCanvases(); Priv(ui, "LateUpdate");
-            Shot("au_a2", a.cam);
-            // play the user's keys
-            rv.time = 0f; rv.playing = true;
-            for (int n = 0; n < 40; n++) { rv.time += 0.05f; rv.Sample(); }
-            Debug.Log("AUTH played to t=" + rv.time.ToString("F2"));
-            rv.playing = false;
-            Debug.Log("AUTH done");
-            EditorApplication.Exit(0);
+            if (stage == 1)
+            {
+                var reloaded = JsonUtility.FromJson<ProjectData>(File.ReadAllText("/tmp/keys_scene.json"));
+                Debug.Log("KEYS reloaded json nodes=" + reloaded.nodes.Count + " kind=" + reloaded.nodes[0].kind + " src=" + reloaded.nodes[0].src);
+                App.I.Load(reloaded);
+                stage = 2;
+                started = Time.realtimeSinceStartup;
+                return;
+            }
+            if (stage == 2)
+            {
+                var rv = RigView.Current;
+                bool ready = rv != null && rv.keys.Count > 0 && App.I.nodes.Count > 0;
+                if (!ready)
+                {
+                    if (Time.realtimeSinceStartup - started > 60f) { Debug.LogError("KEYS restore timeout nodes=" + App.I.nodes.Count + " rig=" + (rv != null)); EditorApplication.Exit(1); }
+                    return;
+                }
+                int bi = -1;
+                for (int i = 0; i < rv.bones.Length; i++) if (rv.bones[i].name == boneName) bi = i;
+                Debug.Log("KEYS restored bones=" + rv.BoneCount + " keyedBones=" + rv.keys.Count + " boneIndex=" + bi + " authoredClip=" + rv.IsAuthored + " cur=" + rv.cur);
+                rv.Seek(0.5f);
+                var q1 = rv.bones[bi].localRotation;
+                rv.Seek(1.5f);
+                var q2 = rv.bones[bi].localRotation;
+                Debug.Log("KEYS after reload A=" + q1.ToString("F6") + " exact=" + (q1 == qA));
+                Debug.Log("KEYS after reload B=" + q2.ToString("F6") + " exact=" + (q2 == qB));
+                bool all = true;
+                for (int n = 0; n < 30; n++)
+                {
+                    rv.Seek(Random.Range(0f, 3f));
+                    rv.Seek(0.5f);
+                    if (rv.bones[bi].localRotation != qA) all = false;
+                }
+                Debug.Log("KEYS 30 scrub-backs exact=" + all);
+                a.yaw = 35f; a.pitch = 15f;
+                a.FitToNodes();
+                Canvas.ForceUpdateCanvases();
+                foreach (var r in RigView.All) r.Refresh();
+                Priv(ui, "LateUpdate");
+                Shot("keys", a.cam);
+                Debug.Log("KEYS done");
+                EditorApplication.Exit(0);
+            }
         };
     }
 
