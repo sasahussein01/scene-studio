@@ -335,6 +335,135 @@ public static class Capture
         };
     }
 
+    [System.Serializable] class GNode { public string name; public int[] children; public int mesh; public int skin; }
+    [System.Serializable] class GSkin { public int[] joints; public int inverseBindMatrices; }
+    [System.Serializable] class GTgt { public int node; public string path; }
+    [System.Serializable] class GChan { public int sampler; public GTgt target; }
+    [System.Serializable] class GSamp { public int input; public int output; public string interpolation; }
+    [System.Serializable] class GAnim { public string name; public GChan[] channels; public GSamp[] samplers; }
+    [System.Serializable] class GAcc { public int count; public string type; public int componentType; public int bufferView; public float[] min; public float[] max; }
+    [System.Serializable] class GView { public int byteOffset; public int byteLength; }
+    [System.Serializable] class GMesh { public string name; }
+    [System.Serializable] class GRoot { public GNode[] nodes; public GSkin[] skins; public GAnim[] animations; public GAcc[] accessors; public GView[] bufferViews; public GMesh[] meshes; }
+
+    public static void AnimProof()
+    {
+        RigAssets.Ensure();
+        var appGo = new GameObject("App");
+        var app = appGo.AddComponent<App>();
+        typeof(App).GetMethod("Awake", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(app, null);
+        var uiGo = new GameObject("UI");
+        var ui = uiGo.AddComponent<UI>();
+        typeof(UI).GetMethod("Awake", BindingFlags.NonPublic | BindingFlags.Instance).Invoke(ui, null);
+        foreach (var mr in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+            if (mr != null && mr.gameObject.name != "Grid") Object.DestroyImmediate(mr.gameObject);
+        var a = App.I;
+        a.nodes.Clear();
+        Priv(ui, "NewProject", (string)null);
+        Directory.CreateDirectory("/downloads");
+        if (!File.Exists("/downloads/rig_Fox.glb"))
+            File.WriteAllBytes("/downloads/rig_Fox.glb", File.ReadAllBytes("Assets/Resources/Samples/Fox.bytes"));
+        var task = Io.ImportGLB("/downloads/rig_Fox.glb");
+        int stage = 0;
+        System.Threading.Tasks.Task<string> reimportTask = null;
+        string outPath = "/downloads/anim_proof.glb";
+        EditorApplication.update += () =>
+        {
+            if (stage == 0)
+            {
+                if (!task.IsCompleted) return;
+                var rv = RigView.Current;
+                if (rv == null) { Debug.LogError("ANIM no rig"); EditorApplication.Exit(1); return; }
+                rv.SelectClip(rv.clips.Count);
+                string[] names = { "b_LeftLeg01_015", "b_Head_05" };
+                foreach (var nm in names)
+                {
+                    int bi = -1;
+                    for (int i = 0; i < rv.bones.Length; i++) if (rv.bones[i].name == nm) bi = i;
+                    if (bi < 0) { Debug.LogWarning("ANIM missing bone " + nm); continue; }
+                    rv.Select(bi);
+                    rv.Seek(0.25f); rv.bones[bi].localRotation = Quaternion.Euler(35f, 10f, 0f); rv.SetKey(bi);
+                    rv.Seek(1.00f); rv.bones[bi].localRotation = Quaternion.Euler(-20f, -25f, 0f); rv.SetKey(bi);
+                    rv.Seek(2.00f); rv.bones[bi].localRotation = Quaternion.Euler(0f, 0f, 40f); rv.SetKey(bi);
+                }
+                Debug.Log("ANIM authored keys on " + rv.keys.Count + " bones");
+                string msg = GlbWriter.ExportAnimated(rv.gameObject, rv, outPath);
+                Debug.Log("ANIM export: " + msg.Replace("\n", " | "));
+                stage = 1;
+                return;
+            }
+            if (stage == 2)
+            {
+                if (reimportTask == null || !reimportTask.IsCompleted) return;
+                Debug.Log("ANIM reimport: " + reimportTask.Result);
+                var rr = RigView.Current;
+                if (rr != null)
+                {
+                    Debug.Log("ANIM reimported bones=" + rr.BoneCount + " clips=" + rr.ClipCount);
+                    for (int i = 0; i < rr.clips.Count; i++) Debug.Log("ANIM reimported clip " + i + " '" + rr.clips[i].name + "' length=" + rr.clips[i].length.ToString("0.###") + "s");
+                }
+                Debug.Log("ANIM done");
+                EditorApplication.Exit(0);
+                return;
+            }
+            if (stage == 1)
+            {
+                var bytes = File.ReadAllBytes(outPath);
+                uint magic = System.BitConverter.ToUInt32(bytes, 0);
+                uint ver = System.BitConverter.ToUInt32(bytes, 4);
+                uint len = System.BitConverter.ToUInt32(bytes, 8);
+                uint jsonLen = System.BitConverter.ToUInt32(bytes, 12);
+                uint jsonType = System.BitConverter.ToUInt32(bytes, 16);
+                string json = System.Text.Encoding.UTF8.GetString(bytes, 20, (int)jsonLen);
+                int binOff = 20 + (int)jsonLen;
+                uint binLen = System.BitConverter.ToUInt32(bytes, binOff);
+                uint binType = System.BitConverter.ToUInt32(bytes, binOff + 4);
+                int binStart = binOff + 8;
+                Debug.Log("ANIM glb magic=" + magic.ToString("X") + " version=" + ver + " declaredLength=" + len + " fileBytes=" + bytes.Length + " jsonChunk=" + jsonLen + " binChunk=" + binLen);
+                var g = JsonUtility.FromJson<GRoot>(json);
+                Debug.Log("ANIM parsed nodes=" + (g.nodes != null ? g.nodes.Length : 0) + " meshes=" + (g.meshes != null ? g.meshes.Length : 0) + " skins=" + (g.skins != null ? g.skins.Length : 0) + " animations=" + (g.animations != null ? g.animations.Length : 0) + " accessors=" + (g.accessors != null ? g.accessors.Length : 0));
+                for (int si = 0; si < g.skins.Length; si++)
+                {
+                    var sk = g.skins[si];
+                    bool inRange = true;
+                    foreach (var j in sk.joints) if (j < 0 || j >= g.nodes.Length) inRange = false;
+                    Debug.Log("ANIM skin " + si + " joints=" + sk.joints.Length + " ibmAccessor=" + sk.inverseBindMatrices + " ibmCount=" + g.accessors[sk.inverseBindMatrices].count + " jointsInNodeRange=" + inRange);
+                }
+                for (int ai = 0; ai < g.animations.Length; ai++)
+                {
+                    var an = g.animations[ai];
+                    Debug.Log("ANIM animation '" + an.name + "' channels=" + an.channels.Length + " samplers=" + an.samplers.Length);
+                    for (int ci = 0; ci < an.channels.Length; ci++)
+                    {
+                        var ch = an.channels[ci];
+                        var sm = an.samplers[ch.sampler];
+                        var inAcc = g.accessors[sm.input];
+                        var outAcc = g.accessors[sm.output];
+                        string nodeName = (ch.target.node >= 0 && ch.target.node < g.nodes.Length) ? g.nodes[ch.target.node].name : "?";
+                        Debug.Log("ANIM   channel " + ci + " node=" + ch.target.node + " (" + nodeName + ") path=" + ch.target.path + " samples=" + inAcc.count + " interp=" + sm.interpolation + " outType=" + outAcc.type + " outCount=" + outAcc.count);
+                    }
+                    // read the real sample times of the first rotation channel out of the binary chunk
+                    for (int ci = 0; ci < an.channels.Length; ci++)
+                    {
+                        var ch = an.channels[ci];
+                        if (ch.target.path != "rotation") continue;
+                        var sm = an.samplers[ch.sampler];
+                        var inAcc = g.accessors[sm.input];
+                        var view = g.bufferViews[inAcc.bufferView];
+                        int at = binStart + view.byteOffset;
+                        var times = new System.Collections.Generic.List<float>();
+                        for (int k = 0; k < inAcc.count; k++) times.Add(System.BitConverter.ToSingle(bytes, at + k * 4));
+                        Debug.Log("ANIM   first rotation channel '" + g.nodes[ch.target.node].name + "' times=[" + string.Join(", ", times.ConvertAll(t => t.ToString("0.###")).ToArray()) + "] min=" + inAcc.min[0] + " max=" + inAcc.max[0]);
+                        break;
+                    }
+                }
+                // re-import our own file with glTFast to prove another parser accepts it
+                reimportTask = Io.ImportGLB(outPath);
+                stage = 2;
+            }
+        };
+    }
+
     public static void ExportProof()
     {
         var appGo = new GameObject("App");
