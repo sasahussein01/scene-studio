@@ -61,14 +61,34 @@ public class BuildScript
         Debug.Log("BUILD always-included shaders added: " + added + ", total " + arr.arraySize);
     }
 
-    public static void BuildAndroid()
+
+    // This box OOM-kills the editor when it runs Gradle in-process, so the APK is made in two
+    // steps: export the Gradle project here, then run Gradle outside the editor.
+    public static void ExportAndroidProject()
     {
         RigAssets.Ensure();
         IncludeGltfShaders();
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         System.IO.Directory.CreateDirectory(Application.dataPath + "/Scenes");
         EditorSceneManager.SaveScene(scene, "Assets/Scenes/Main.unity");
+        ApplyPlayerSettings();
+        var opts = new BuildPlayerOptions
+        {
+            scenes = new[] { "Assets/Scenes/Main.unity" },
+            locationPathName = "/downloads/unity/apkexport",
+            target = BuildTarget.Android,
+            options = BuildOptions.AcceptExternalModificationsToPlayer
+        };
+        Resources.UnloadUnusedAssets();
+        System.GC.Collect();
+        var report = BuildPipeline.BuildPlayer(opts);
+        Debug.Log("EXPORT RESULT " + report.summary.result + " out=" + report.summary.outputPath);
+        if (report.summary.result != BuildResult.Succeeded) EditorApplication.Exit(1);
+    }
 
+
+    static void ApplyPlayerSettings()
+    {
         PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.mostafa.scenestudio");
         PlayerSettings.productName = "Scene Studio";
         PlayerSettings.companyName = "Mostafa";
@@ -82,6 +102,17 @@ public class BuildScript
         PlayerSettings.Android.bundleVersionCode = 13;
         PlayerSettings.bundleVersion = "1.5.0";
         EditorUserBuildSettings.androidCreateSymbols = AndroidCreateSymbols.Disabled;
+    }
+
+    public static void BuildAndroid()
+    {
+        RigAssets.Ensure();
+        IncludeGltfShaders();
+        var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+        System.IO.Directory.CreateDirectory(Application.dataPath + "/Scenes");
+        EditorSceneManager.SaveScene(scene, "Assets/Scenes/Main.unity");
+
+        ApplyPlayerSettings();
 
         var opts = new BuildPlayerOptions
         {
