@@ -90,6 +90,12 @@ public class BuildScript
             target = BuildTarget.Android,
             options = BuildOptions.None
         };
+        // this box has 2 GB of RAM and the build was being OOM-killed, so drop the editor's
+        // cached assets and collect before the build allocates its own
+        Resources.UnloadUnusedAssets();
+        System.GC.Collect();
+        System.GC.WaitForPendingFinalizers();
+        System.GC.Collect();
         var report = BuildPipeline.BuildPlayer(opts);
         Debug.Log("BUILDRESULT " + report.summary.result + " bytes=" + report.summary.totalSize + " errors=" + report.summary.totalErrors);
         if (report.summary.result != BuildResult.Succeeded) EditorApplication.Exit(1);
