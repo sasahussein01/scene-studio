@@ -101,6 +101,59 @@ public class RigView : MonoBehaviour
         }
     }
 
+    // ---- persistence: keys are addressed by bone name, so they still land on the right
+    // joint when the model is rebuilt from its GLB after the app is closed
+    [System.Serializable] public class KeyRec { public string bone; public List<float> t = new List<float>(); public List<float> p = new List<float>(); public List<float> r = new List<float>(); }
+    [System.Serializable] public class RigData { public List<KeyRec> bones = new List<KeyRec>(); public int cur; public float time; }
+
+    public RigData SaveKeys()
+    {
+        var d = new RigData(); d.cur = cur; d.time = time;
+        foreach (var kv in keys)
+        {
+            if (kv.Key < 0 || kv.Key >= bones.Length || bones[kv.Key] == null) continue;
+            var rec = new KeyRec(); rec.bone = bones[kv.Key].name;
+            var k = kv.Value;
+            for (int i = 0; i < k.t.Count; i++)
+            {
+                rec.t.Add(k.t[i]);
+                rec.p.Add(k.p[i].x); rec.p.Add(k.p[i].y); rec.p.Add(k.p[i].z);
+                rec.r.Add(k.r[i].x); rec.r.Add(k.r[i].y); rec.r.Add(k.r[i].z); rec.r.Add(k.r[i].w);
+            }
+            d.bones.Add(rec);
+        }
+        return d;
+    }
+
+    public void LoadKeys(RigData d)
+    {
+        keys.Clear();
+        if (d != null && bones != null)
+        {
+            var byName = new Dictionary<string, int>();
+            for (int i = 0; i < bones.Length; i++) if (bones[i] != null) byName[bones[i].name] = i;
+            foreach (var rec in d.bones)
+            {
+                int bi;
+                if (rec == null || string.IsNullOrEmpty(rec.bone) || !byName.TryGetValue(rec.bone, out bi)) continue;
+                var k = new BoneKeys();
+                int n = rec.t.Count;
+                for (int j = 0; j < n; j++)
+                {
+                    if (j * 3 + 2 >= rec.p.Count || j * 4 + 3 >= rec.r.Count) break;
+                    k.t.Add(rec.t[j]);
+                    k.p.Add(new Vector3(rec.p[j * 3], rec.p[j * 3 + 1], rec.p[j * 3 + 2]));
+                    k.r.Add(new Quaternion(rec.r[j * 4], rec.r[j * 4 + 1], rec.r[j * 4 + 2], rec.r[j * 4 + 3]));
+                }
+                if (k.t.Count > 0) keys[bi] = k;
+            }
+        }
+        cur = Mathf.Clamp(d != null ? d.cur : 0, 0, clips.Count);
+        time = d != null ? Mathf.Clamp(d.time, 0f, Length) : 0f;
+        Sample();
+        if (OnChanged != null) OnChanged();
+    }
+
     public void SelectClip(int i)
     {
         cur = Mathf.Clamp(i, 0, clips.Count);
