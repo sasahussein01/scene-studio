@@ -140,6 +140,7 @@ public static class Io
             if (!ok) return "Could not build the model";
             var n = holder.AddComponent<Node>();
             n.kind = "imported";
+            n.src = path;
             var r = holder.GetComponentInChildren<MeshRenderer>();
             if (r != null) { n.rend = r; n.mat = r.material; }
             // bring any model (skinned ones included) to about 2 units tall and stand it on the grid
