@@ -14,6 +14,7 @@ public class Node : MonoBehaviour
     public int segs = 1;
     public MeshRenderer rend;
     public Material mat;
+    public string src;      // GLB this model came from, so a project can rebuild it
 }
 
 [Serializable]
@@ -28,6 +29,8 @@ public class NodeData
     public bool hidden;
     public int group;
     public int segs;
+    public string src;      // imported models: path of the GLB to rebuild from
+    public string rig;      // imported models: authored keys as JSON (see RigView.RigData)
 }
 
 [Serializable]
@@ -643,6 +646,9 @@ public class App : MonoBehaviour
             nd.hidden = n.hidden;
             nd.group = n.group;
             nd.segs = n.segs;
+            nd.src = n.src;
+            var rv = n.GetComponent<RigView>();
+            if (rv != null) nd.rig = JsonUtility.ToJson(rv.SaveKeys());
             d.nodes.Add(nd);
         }
         return d;
@@ -661,6 +667,11 @@ public class App : MonoBehaviour
         projectName = d.name;
         foreach (var nd in d.nodes)
         {
+            if (nd.kind == "imported" && !string.IsNullOrEmpty(nd.src) && File.Exists(nd.src))
+            {
+                RestoreImported(nd);
+                continue;
+            }
             var n = Add(nd.kind, new Vector3(nd.p[0], nd.p[1], nd.p[2]));
             n.transform.eulerAngles = new Vector3(nd.r[0], nd.r[1], nd.r[2]);
             n.transform.localScale = new Vector3(nd.s[0], nd.s[1], nd.s[2]);
@@ -672,6 +683,32 @@ public class App : MonoBehaviour
             n.gameObject.SetActive(!nd.hidden);
         }
         Select(null);
+    }
+
+    // Rebuilds an imported model from its GLB and puts back its transform, colour and keys.
+    // Async because the importer is; the rest of the project is already in place by then.
+    async void RestoreImported(NodeData nd)
+    {
+        int before = nodes.Count;
+        var msg = await Io.ImportGLB(nd.src);
+        if (nodes.Count <= before) { Debug.LogWarning("RESTORE failed for " + nd.src + ": " + msg); return; }
+        var n = nodes[nodes.Count - 1];
+        n.transform.position = new Vector3(nd.p[0], nd.p[1], nd.p[2]);
+        n.transform.eulerAngles = new Vector3(nd.r[0], nd.r[1], nd.r[2]);
+        n.transform.localScale = new Vector3(nd.s[0], nd.s[1], nd.s[2]);
+        if (nd.col != null && nd.col.Length == 4) n.SetColor(new Color(nd.col[0], nd.col[1], nd.col[2], nd.col[3]));
+        n.hidden = nd.hidden;
+        n.group = nd.group;
+        n.gameObject.SetActive(!nd.hidden);
+        var rv = n.GetComponent<RigView>();
+        if (rv != null && !string.IsNullOrEmpty(nd.rig))
+        {
+            RigView.RigData rd = null;
+            try { rd = JsonUtility.FromJson<RigView.RigData>(nd.rig); } catch { }
+            rv.LoadKeys(rd);
+        }
+        if (UI.Inst != null) UI.Inst.ShowTimeline(RigView.Current, RigView.Show);
+        Debug.Log("RESTORE " + n.name + " keys=" + (nd.rig != null ? nd.rig.Length : 0) + " bytes");
     }
 }
 
