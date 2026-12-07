@@ -77,8 +77,9 @@ public class BuildScript
             scenes = new[] { "Assets/Scenes/Main.unity" },
             locationPathName = "/downloads/unity/apkexport",
             target = BuildTarget.Android,
-            options = BuildOptions.AcceptExternalModificationsToPlayer
+            options = BuildOptions.None
         };
+        EditorUserBuildSettings.exportAsGoogleAndroidProject = true;
         Resources.UnloadUnusedAssets();
         System.GC.Collect();
         var report = BuildPipeline.BuildPlayer(opts);
