@@ -192,7 +192,7 @@ public static class Io
     }
 
     static string F(Vector3 v) { return v.x.ToString("0.#####") + " " + v.y.ToString("0.#####") + " " + v.z.ToString("0.#####"); }
-    static string San(string s) { foreach (var c in Path.GetInvalidFileNameChars()) s = s.Replace(c, '_'); return s; }
+    public static string San(string s) { foreach (var c in Path.GetInvalidFileNameChars()) s = s.Replace(c, '_'); return s; }
 
     // ---------- files ----------
     public static List<string> Files(string dir, params string[] ext)
