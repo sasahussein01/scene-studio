@@ -1234,6 +1234,21 @@ public partial class UI : MonoBehaviour
 
     async void ExportGlb()
     {
+        // a rigged model with the user's own keys goes through our own writer, because
+        // glTFast's exporter does not write skins or animation
+        var rv = RigView.Current;
+        if (rv != null && rv.keys.Count > 0)
+        {
+            Toast("Exporting animated GLB...");
+            Io.Ensure();
+            string ap = Path.Combine(Io.ExportDir, Io.San(App.I.projectName) + "_animated.glb");
+            string am;
+            try { am = GlbWriter.ExportAnimated(rv.gameObject, rv, ap); }
+            catch (System.Exception e) { am = "Animated export failed: " + e.Message; }
+            Toast(am);
+            Debug.Log("EXPORT " + am.Replace("\n", " | "));
+            return;
+        }
         Toast("Exporting GLB...");
         var msg = await Io.ExportGLB();
         Toast(msg);
