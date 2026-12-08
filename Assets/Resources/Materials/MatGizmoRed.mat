@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: MatGizmoRed
-  m_Shader: {fileID: 4800000, guid: f8e8345bc59d66ed68eeea494b27c4ce, type: 3}
+  m_Shader: {fileID: 4800000, guid: d76c2910dd331915b84e3ebf7ec394ca, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []
