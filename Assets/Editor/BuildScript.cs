@@ -9,8 +9,33 @@ public class BuildScript
     // glTFast builds its materials at runtime from its own shaders, so nothing in the
     // scene references them and the player build strips them: the model then renders
     // magenta. Pin every glTFast shader into Always Included Shaders before building.
+    public static bool PinGltfShaders = true;
+
+    // removes any glTF shader from Always Included Shaders, for the unpinned experiment
+    static void PruneGltf()
+    {
+        var objs = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset");
+        if (objs == null || objs.Length == 0) return;
+        var so = new SerializedObject(objs[0]);
+        var arr = so.FindProperty("m_AlwaysIncludedShaders");
+        if (arr == null) return;
+        for (int i = arr.arraySize - 1; i >= 0; i--)
+        {
+            var sh = arr.GetArrayElementAtIndex(i).objectReferenceValue as Shader;
+            if (sh == null) continue;
+            var lower = (AssetDatabase.GetAssetPath(sh) + "/" + sh.name).ToLowerInvariant();
+            if (!lower.Contains("gltfast") && !lower.Contains("gltf")) continue;
+            arr.DeleteArrayElementAtIndex(i);
+            Debug.Log("BUILD pruned " + sh.name);
+        }
+        so.ApplyModifiedProperties();
+        AssetDatabase.SaveAssets();
+        Debug.Log("BUILD always-included total after prune: " + arr.arraySize);
+    }
+
     static void IncludeGltfShaders()
     {
+        if (!PinGltfShaders) { PruneGltf(); Debug.Log("BUILD pinning skipped: relying on the Resources material reference"); return; }
         var gsPath = "ProjectSettings/GraphicsSettings.asset";
         var objs = AssetDatabase.LoadAllAssetsAtPath(gsPath);
         if (objs == null || objs.Length == 0) { Debug.LogError("BUILD no GraphicsSettings.asset"); return; }
@@ -84,6 +109,10 @@ public class BuildScript
         System.GC.Collect();
         var report = BuildPipeline.BuildPlayer(opts);
         Debug.Log("EXPORT RESULT " + report.summary.result + " out=" + report.summary.outputPath);
+        int gltfFiles = 0;
+        foreach (var f in report.files)
+            if (f.path != null && f.path.ToLowerInvariant().Contains("gltfpbr")) { gltfFiles++; Debug.Log("EXPORT included " + f.path + " role=" + f.role); }
+        Debug.Log("EXPORT gltf shader files in build: " + gltfFiles + " of " + report.files.Length + " files");
         if (report.summary.result != BuildResult.Succeeded) EditorApplication.Exit(1);
     }
 
@@ -103,6 +132,12 @@ public class BuildScript
         PlayerSettings.Android.bundleVersionCode = 13;
         PlayerSettings.bundleVersion = "1.5.0";
         EditorUserBuildSettings.androidCreateSymbols = AndroidCreateSymbols.Disabled;
+    }
+
+    public static void ExportAndroidProjectUnpinned()
+    {
+        PinGltfShaders = false;
+        ExportAndroidProject();
     }
 
     public static void BuildAndroid()
