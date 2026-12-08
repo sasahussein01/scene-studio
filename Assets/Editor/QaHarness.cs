@@ -38,7 +38,7 @@ public static class QaHarness
         string res;
         try
         {
-            var mi = typeof(UI).GetType().GetMethod("Tool", BindingFlags.NonPublic | BindingFlags.Instance);
+            var mi = typeof(UI).GetMethod("Tool", BindingFlags.NonPublic | BindingFlags.Instance);
             if (mi == null) return "NO HANDLER";
             mi.Invoke(UI.I, new object[] { tool });
             var after = ToastNow();
@@ -64,13 +64,17 @@ public static class QaHarness
         Debug.Log("QA toast row present: " + (ToastText() != null));
 
         string[] tools = { "Move", "Rotate", "Scale", "Material", "Smoothing", "Copy", "Hide", "Delete", "Group", "Segments", "Pivot", "Rigging", "Add", "Export" };
-
-        Debug.Log("QA ---- nothing selected ----");
-        foreach (var t in tools) Debug.Log("QA " + t + " | " + Press(t));
+        // Export goes last: in this harness it has killed the run before, so everything else must
+        // have reported before it can take the process down
+        tools = new[] { "Move", "Rotate", "Scale", "Material", "Smoothing", "Copy", "Hide", "Delete", "Group", "Segments", "Pivot", "Rigging", "Add", "Export" };
 
         App.I.Add("cube", Vector3.zero);
         Debug.Log("QA selection after Add: " + (App.I.selected != null ? App.I.selected.kind : "none"));
         Debug.Log("QA ---- cube selected ----");
+        foreach (var t in tools) Debug.Log("QA " + t + " | " + Press(t));
+
+        Debug.Log("QA ---- nothing selected ----");
+        App.I.Select(null);
         foreach (var t in tools) Debug.Log("QA " + t + " | " + Press(t));
 
         // undo / redo, which are separate icon buttons
