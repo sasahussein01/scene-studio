@@ -33,6 +33,31 @@ Output: `Build/scenestudio.apk`, package `com.mostafa.scenestudio`, debug-signed
 Note: on a 2 GB machine the Gradle daemon heap has to be capped. The Android module's
 `OpenJDK/bin/java` is wrapped to rewrite `-Dorg.gradle.jvmargs=-Xmx4096m` to `-Xmx1024m`.
 
+## Shader inclusion (build note)
+
+`Assets/Editor/BuildScript.cs` has three entry points:
+
+- `ExportAndroidProject` / `BuildAndroid`: pins the three runtime glTF shaders into
+  Always Included Shaders. This is the shipped configuration (v1.5.0, 47.2 MB APK).
+  Full variant coverage, costs about 20 MB.
+- `ExportAndroidProjectUnpinned`: removes every glTF shader from Always Included and
+  relies on `Assets/Resources/Materials/MatGltfDefault.mat`, which uses
+  `glTF/PbrMetallicRoughness`, to keep the shader in the build. Measured 2026-12-08:
+  APK 27,495,449 bytes, `assets/bin/Data` 36 MB against 65 MB pinned, and the shader
+  is really in the build (`Data/99fa998bbbed3408aafa652b466d261d` holds
+  `glTF/PbrMetallicRoughness`, `globalgamemanagers` references it once, and
+  `glTF/Unlit` and `glTF/PbrSpecularGlossiness` are absent). **Unproven on a device:**
+  the reference material only forces the variants a plain white opaque material uses,
+  so a textured model with a normal map, a metallic-gloss model or a transparent one
+  can hit a variant that was never compiled and render magenta. Not shipped.
+- `ExportAndroidProjectPinOne`: pins only `glTF/PbrMetallicRoughness`. Not measured;
+  that export was OOM-killed while compiling its ShadowCaster variants (24,064 full
+  variants, 4,992 after stripping).
+
+Shader compilation is the memory landmine on a 2 GB box. One pinned glTF shader's
+variant set is enough to OOM-kill the editor, so a cold-cache build that touches
+shaders can die for reasons that have nothing to do with the code.
+
 ## Headless smoke test
 
 ```
