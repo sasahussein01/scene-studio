@@ -9,6 +9,20 @@ public static class RigAssets
         Make("MatBoneLine", new Color(0.35f, 0.80f, 1f));
         Make("MatBoneDot", new Color(1f, 0.78f, 0.2f));
         Make("MatBoneSel", new Color(0.25f, 1f, 0.45f));
+        // one material that uses the glTF shader, so the shader is referenced by an asset in a
+        // Resources folder instead of only by Always Included Shaders. A reference keeps the
+        // shader and the variants this material needs, without compiling every variant.
+        var gp = "Assets/Resources/Materials/MatGltfDefault.mat";
+        var gm = AssetDatabase.LoadAssetAtPath<Material>(gp);
+        var gsh = Shader.Find("glTF/PbrMetallicRoughness");
+        if (gsh != null)
+        {
+            if (gm == null) { gm = new Material(gsh); AssetDatabase.CreateAsset(gm, gp); }
+            gm.shader = gsh;
+            gm.SetColor("_BaseColor", Color.white);
+            EditorUtility.SetDirty(gm);
+            Debug.Log("BUILD gltf reference material at " + gp);
+        }
         AssetDatabase.SaveAssets();
     }
 
