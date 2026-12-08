@@ -12,6 +12,18 @@ public static class RigAssets
         // one material that uses the glTF shader, so the shader is referenced by an asset in a
         // Resources folder instead of only by Always Included Shaders. A reference keeps the
         // shader and the variants this material needs, without compiling every variant.
+        var cp = "Assets/Resources/Materials/MatCamPath.mat";
+        if (AssetDatabase.LoadAssetAtPath<Material>(cp) == null)
+        {
+            var csh = Shader.Find("Sprites/Default");
+            if (csh != null)
+            {
+                var cm = new Material(csh);
+                cm.SetColor("_Color", Color.white);
+                AssetDatabase.CreateAsset(cm, cp);
+                Debug.Log("BUILD cam path material at " + cp);
+            }
+        }
         var gp = "Assets/Resources/Materials/MatGltfDefault.mat";
         var gm = AssetDatabase.LoadAssetAtPath<Material>(gp);
         var gsh = Shader.Find("glTF/PbrMetallicRoughness");
