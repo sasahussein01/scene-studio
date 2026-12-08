@@ -318,6 +318,7 @@ public partial class UI : MonoBehaviour
         var img = RoundPanel(parent, pos, size, bg, radius);
         var b = img.gameObject.AddComponent<Button>();
         b.targetGraphic = img;
+        if (img.gameObject.GetComponent<PressFx>() == null) img.gameObject.AddComponent<PressFx>();
         var cb = b.colors;
         cb.highlightedColor = new Color(1.1f, 1.1f, 1.1f, 1f);
         cb.pressedColor = new Color(0.85f, 0.85f, 0.85f, 1f);
@@ -627,6 +628,7 @@ public partial class UI : MonoBehaviour
             bg.color = new Color(0f, 0f, 0f, 0f);
             var b = item.gameObject.AddComponent<Button>();
             b.targetGraphic = bg;
+            item.gameObject.AddComponent<PressFx>();
             Image ic;
             if (name == "Smoothing")
             {
@@ -644,9 +646,11 @@ public partial class UI : MonoBehaviour
         content.anchoredPosition = Vector2.zero;
         sr.horizontalNormalizedPosition = 0f;
 
-        // No toast in the editor: anything floating here lands on the viewport content.
-        // Feedback during editing is off until it has a row of its own inside the bar.
-        toastText = null;
+        // A toast row of its own, just above the bar. Without it every refusal ("Select an object
+        // first") and every result ("Exported") is invisible, and a working button reads as dead.
+        toastText = Label(editorPage.transform, "", 19, new Color(Ink.r, Ink.g, Ink.b, 0f), new Vector2(0f, -246f), new Vector2(1180f, 30f));
+        toastText.raycastTarget = false;
+        toastText.gameObject.name = "Toast";
     }
 
     public void RefreshSelection()
@@ -754,7 +758,12 @@ public partial class UI : MonoBehaviour
                 PushUndo(); app.Delete(app.selected); Toast("Deleted"); RefreshUndo();
                 break;
             case "Group":
-                PushUndo(); app.GroupSelected(); RefreshUndo();
+                if (app.selected == null) { Toast("Select an object first"); return; }
+                PushUndo(); app.GroupSelected(); Toast("Grouped"); RefreshUndo();
+                break;
+            case "Segments":
+                if (app.selected == null) { Toast("Select an object first"); return; }
+                ToggleMeshSheet();
                 break;
             case "Pivot": app.TogglePivot(); break;
             case "Rigging":
