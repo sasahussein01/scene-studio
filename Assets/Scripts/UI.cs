@@ -751,7 +751,12 @@ public partial class UI : MonoBehaviour
                 break;
             case "Hide":
                 if (app.selected == null) { Toast("Select an object first"); return; }
-                PushUndo(); app.ToggleHide(app.selected); Toast("Hidden"); RefreshUndo();
+                PushUndo();
+                var hn = app.selected;
+                app.ToggleHide(hn);
+                // hiding clears the selection, so say so instead of leaving the user wondering
+                Toast(hn != null && hn.hidden ? "Hidden - selection cleared" : "Shown again");
+                RefreshUndo();
                 break;
             case "Delete":
                 if (app.selected == null) { Toast("Select an object first"); return; }
