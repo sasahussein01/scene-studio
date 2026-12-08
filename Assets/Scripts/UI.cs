@@ -546,7 +546,7 @@ public partial class UI : MonoBehaviour
 
         var refreshDisc = RoundPanel(editorPage.transform, new Vector2(675f, 318f), new Vector2(44f, 44f), new Color(0.475f, 0.475f, 0.475f, 1f), 22);
         refreshDisc.raycastTarget = false;
-        Btn(editorPage.transform, "Cam", new Vector2(560f, 318f), new Vector2(110f, 44f), Panel3, ToggleCamSheet, 20, null, 12);
+        // camera track is frozen until the app is usable: its panel stays built but unexposed
         // always-visible build tag, so a screenshot from his phone says which build it is
         var verTxt = Label(editorPage.transform, VerString(), 16, new Color(1f, 1f, 1f, 0.42f), new Vector2(636f, -338f), new Vector2(300f, 22f), TextAnchor.MiddleRight);
         verTxt.raycastTarget = false;
