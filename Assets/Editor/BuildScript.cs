@@ -132,8 +132,8 @@ public class BuildScript
         PlayerSettings.Android.forceInternetPermission = true;
         PlayerSettings.stripEngineCode = true;
         PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.Android, ManagedStrippingLevel.Disabled);
-        PlayerSettings.Android.bundleVersionCode = 13;
-        PlayerSettings.bundleVersion = "1.5.0";
+        PlayerSettings.Android.bundleVersionCode = 14;
+        PlayerSettings.bundleVersion = "1.6.0";
         EditorUserBuildSettings.androidCreateSymbols = AndroidCreateSymbols.Disabled;
     }
 
