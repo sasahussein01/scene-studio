@@ -10,6 +10,7 @@ public class BuildScript
     // scene references them and the player build strips them: the model then renders
     // magenta. Pin every glTFast shader into Always Included Shaders before building.
     public static bool PinGltfShaders = true;
+    public static bool PinAllGltf = true;
 
     // removes any glTF shader from Always Included Shaders, for the unpinned experiment
     static void PruneGltf()
@@ -61,7 +62,9 @@ public class BuildScript
             if (sh != null) have.Add(sh.name);
         }
         // the three that draw a model at runtime; the exporter shaders stay out until the exporter ships
-        string[] want = { "glTF/PbrMetallicRoughness", "glTF/PbrSpecularGlossiness", "glTF/Unlit" };
+        string[] want = PinAllGltf
+            ? new[] { "glTF/PbrMetallicRoughness", "glTF/PbrSpecularGlossiness", "glTF/Unlit" }
+            : new[] { "glTF/PbrMetallicRoughness" };
         int added = 0;
         foreach (var w in want)
         {
@@ -110,9 +113,9 @@ public class BuildScript
         var report = BuildPipeline.BuildPlayer(opts);
         Debug.Log("EXPORT RESULT " + report.summary.result + " out=" + report.summary.outputPath);
         int gltfFiles = 0;
-        foreach (var f in report.files)
+        foreach (var f in report.GetFiles())
             if (f.path != null && f.path.ToLowerInvariant().Contains("gltfpbr")) { gltfFiles++; Debug.Log("EXPORT included " + f.path + " role=" + f.role); }
-        Debug.Log("EXPORT gltf shader files in build: " + gltfFiles + " of " + report.files.Length + " files");
+        Debug.Log("EXPORT gltf shader files in build: " + gltfFiles + " of " + report.GetFiles().Length + " files");
         if (report.summary.result != BuildResult.Succeeded) EditorApplication.Exit(1);
     }
 
@@ -137,6 +140,15 @@ public class BuildScript
     public static void ExportAndroidProjectUnpinned()
     {
         PinGltfShaders = false;
+        ExportAndroidProject();
+    }
+
+    // pinning the three shaders costs ~20 MB of compiled variants; this measures pinning the
+    // one glTFast draws a standard model with, and leaving the other two to the material reference
+    public static void ExportAndroidProjectPinOne()
+    {
+        PinGltfShaders = true;
+        PinAllGltf = false;
         ExportAndroidProject();
     }
 
