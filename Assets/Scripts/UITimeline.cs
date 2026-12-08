@@ -210,6 +210,7 @@ public partial class UI
             RefreshBonePanel();
         }
         UpdateBoneTag();
+        CamTick();
         // play button caption follows state
         if (timelineSheet != null && timelineSheet.activeSelf && r != null)
         {
