@@ -253,6 +253,20 @@ public partial class UI : MonoBehaviour
         return rt;
     }
 
+    // "v1.6.0 - 2026-12-08": the app version plus the date this install was written, read from the
+    // apk itself so it needs no generated source file at build time
+    public static string VerString()
+    {
+        string d = "";
+        try
+        {
+            var t = System.IO.File.GetLastWriteTime(System.IO.File.Exists(Application.dataPath) ? Application.dataPath : Application.persistentDataPath);
+            d = " \u00b7 " + t.ToString("yyyy-MM-dd");
+        }
+        catch { }
+        return "v" + Application.version + d;
+    }
+
     Image RoundPanel(Transform parent, Vector2 pos, Vector2 size, Color c, int radius = 14)
     {
         var rt = Rect(parent, "Panel", pos, size);
@@ -533,6 +547,10 @@ public partial class UI : MonoBehaviour
         var refreshDisc = RoundPanel(editorPage.transform, new Vector2(675f, 318f), new Vector2(44f, 44f), new Color(0.475f, 0.475f, 0.475f, 1f), 22);
         refreshDisc.raycastTarget = false;
         Btn(editorPage.transform, "Cam", new Vector2(560f, 318f), new Vector2(110f, 44f), Panel3, ToggleCamSheet, 20, null, 12);
+        // always-visible build tag, so a screenshot from his phone says which build it is
+        var verTxt = Label(editorPage.transform, VerString(), 16, new Color(1f, 1f, 1f, 0.42f), new Vector2(636f, -338f), new Vector2(300f, 22f), TextAnchor.MiddleRight);
+        verTxt.raycastTarget = false;
+        verTxt.gameObject.name = "BuildTag";
         IconBtn(editorPage.transform, new Vector2(675f, 318f), 44f, "refresh", () => { App.I.FitToNodes(); Toast("View reset"); });
         IconBtn(editorPage.transform, new Vector2(715f, 318f), 40f, "share", ExportGlb);
         var menuTile = RoundPanel(editorPage.transform, new Vector2(760f, 225f), new Vector2(79f, 71f), new Color(0.125f, 0.125f, 0.125f, 1f), 15);
