@@ -39,6 +39,9 @@ public class ProjectData
     public string name;
     public string date;
     public List<NodeData> nodes = new List<NodeData>();
+    public List<CamKeyData> camKeys = new List<CamKeyData>();
+    public float camDur = 6f;
+    public int camFps = 30;
 }
 
 public class App : MonoBehaviour
@@ -69,6 +72,7 @@ public class App : MonoBehaviour
     {
         I = this;
         Application.targetFrameRate = 60;
+        Application.runInBackground = true;   // a render or an import must not stop when the app loses focus
         QualitySettings.vSyncCount = 0;
         BuildEnv();
     }
@@ -98,6 +102,7 @@ public class App : MonoBehaviour
 
         world = new GameObject("Scene").transform;
         gizmoRoot = new GameObject("Gizmos").transform;
+        CamPathDraw.Create(world);
         BuildGrid();
         BuildBackdrop();
         ApplyViewport();
@@ -651,6 +656,7 @@ public class App : MonoBehaviour
             if (rv != null) nd.rig = JsonUtility.ToJson(rv.SaveKeys());
             d.nodes.Add(nd);
         }
+        CamTrack.Save(d);
         return d;
     }
 
@@ -682,6 +688,7 @@ public class App : MonoBehaviour
             n.group = nd.group;
             n.gameObject.SetActive(!nd.hidden);
         }
+        CamTrack.Load(d);
         Select(null);
     }
 
