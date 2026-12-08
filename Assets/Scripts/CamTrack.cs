@@ -30,6 +30,7 @@ public static class CamTrack
     public static float time;
     public static bool playing;
     public static bool preview;   // true while the viewport camera is driven by the track
+    public static int easeMode = 1;   // easing applied to newly inserted keys: 0 linear, 1 smooth
 
     public static bool HasKeys { get { return keys.Count > 0; } }
     public static int Count { get { return keys.Count; } }
@@ -211,7 +212,7 @@ public class CamPathDraw : MonoBehaviour
         Color path = new Color(1f, 0.78f, 0.2f, 0.95f);
         Color fr = new Color(0.55f, 0.75f, 1f, 0.75f);
         Color ph = new Color(0.25f, 1f, 0.45f, 1f);
-        Vector3 pos, outP; Quaternion rot; float fov;
+        Vector3 pos = Vector3.zero, outP = Vector3.zero; Quaternion rot; float fov;
         if (CamTrack.HasKeys)
         {
             int n = 96;
