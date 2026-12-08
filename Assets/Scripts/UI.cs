@@ -532,6 +532,7 @@ public partial class UI : MonoBehaviour
 
         var refreshDisc = RoundPanel(editorPage.transform, new Vector2(675f, 318f), new Vector2(44f, 44f), new Color(0.475f, 0.475f, 0.475f, 1f), 22);
         refreshDisc.raycastTarget = false;
+        Btn(editorPage.transform, "Cam", new Vector2(560f, 318f), new Vector2(110f, 44f), Panel3, ToggleCamSheet, 20, null, 12);
         IconBtn(editorPage.transform, new Vector2(675f, 318f), 44f, "refresh", () => { App.I.FitToNodes(); Toast("View reset"); });
         IconBtn(editorPage.transform, new Vector2(715f, 318f), 40f, "share", ExportGlb);
         var menuTile = RoundPanel(editorPage.transform, new Vector2(760f, 225f), new Vector2(79f, 71f), new Color(0.125f, 0.125f, 0.125f, 1f), 15);
