@@ -34,10 +34,10 @@ public static class CamTest
 
         // sampling: continuous, holds ends, fov interpolates
         Vector3 p, lp = Vector3.zero; Quaternion r; float f;
-        float maxJump = 0f; int n = 120;
-        for (int i = 0; i <= n; i++)
+        float maxJump = 0f; int steps = 120;
+        for (int i = 0; i <= steps; i++)
         {
-            CamTrack.Sample(CamTrack.dur * i / n, out p, out r, out f);
+            CamTrack.Sample(CamTrack.dur * i / steps, out p, out r, out f);
             if (i > 0) maxJump = Mathf.Max(maxJump, Vector3.Distance(p, lp));
             lp = p;
         }
@@ -65,7 +65,21 @@ public static class CamTest
         if (path != null) { Priv(path, "Rebuild"); Debug.Log("CAMTEST path mesh verts=" + path.GetComponent<MeshFilter>().sharedMesh.vertexCount); }
         else Debug.Log("CAMTEST no CamPathDraw in the scene");
 
+        // the panel itself: build it and refresh, so a throw in the UI shows up here and not on his phone
+        UI.I.ToggleCamSheet();
+        UI.I.RefreshCamPanel();
+        Debug.Log("CAMTEST cam sheet open=" + (Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None).Length >= 0));
+
         var cam = App.I.cam;
+        // put the viewport camera on the track, which is what the preview does once it is wired
+        Vector3 cp; Quaternion cr; float cf;
+        CamTrack.Sample(CamTrack.time, out cp, out cr, out cf);
+        cam.transform.position = cp;
+        cam.transform.rotation = cr;
+        cam.fieldOfView = cf;
+        cam.clearFlags = CameraClearFlags.SolidColor;
+        cam.backgroundColor = new Color(0.20f, 0.20f, 0.20f);
+        Debug.Log("CAMTEST camera at " + cp.ToString("F2") + " fov=" + cf.ToString("F1") + " nodes=" + App.I.nodes.Count);
         var rt = new RenderTexture(1280, 720, 24);
         cam.targetTexture = rt;
         cam.Render();
