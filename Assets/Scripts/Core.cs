@@ -223,6 +223,19 @@ public class App : MonoBehaviour
     public void UpdateCamera()
     {
         if (cam == null) return;
+        if (CamTrack.preview && CamTrack.HasKeys)
+        {
+            // preview owns the viewport while it is on, otherwise the orbit controls would fight it
+            Vector3 pp; Quaternion pr; float pf;
+            if (CamTrack.Sample(CamTrack.time, out pp, out pr, out pf))
+            {
+                cam.transform.position = pp;
+                cam.transform.rotation = pr;
+                cam.fieldOfView = pf;
+                Gizmo3D.Fit();
+                return;
+            }
+        }
         float cy = Mathf.Cos(pitch * Mathf.Deg2Rad), sy = Mathf.Sin(pitch * Mathf.Deg2Rad);
         var dir = new Vector3(Mathf.Sin(yaw * Mathf.Deg2Rad) * cy, sy, Mathf.Cos(yaw * Mathf.Deg2Rad) * cy);
         cam.transform.position = target + dir * dist;
