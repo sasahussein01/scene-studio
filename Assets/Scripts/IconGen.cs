@@ -225,6 +225,16 @@ public static class IconGen
                 Line(px, 48, 48, 48, 32, c);
                 Line(px, 48, 48, 60, 54, c);
                 break;
+            case "camera":
+                Line(px, 20, 38, 76, 38, c);
+                Line(px, 20, 38, 20, 74, c);
+                Line(px, 20, 74, 76, 74, c);
+                Line(px, 76, 74, 76, 38, c);
+                Line(px, 38, 38, 38, 27, c);
+                Line(px, 38, 27, 58, 27, c);
+                Line(px, 58, 27, 58, 38, c);
+                Ellipse(px, 48, 56, 13, 13, c);
+                break;
             case "sparkle":
                 Line(px, 48, 22, 48, 74, c);
                 Line(px, 22, 48, 74, 48, c);
