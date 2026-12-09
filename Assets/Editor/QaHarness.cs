@@ -156,6 +156,49 @@ public static class QaHarness
                 Debug.Log("QA cam sheet toggled: " + (uiObj != null && mi != null));
             }
             catch (System.Exception e4) { Debug.Log("QA cam THREW " + e4.Message); }
+            // the look pass has to change pixels, so run the shader itself over a known image:
+            // 18% grey in, and a value of 4.0 which must roll off instead of clipping to white
+            try
+            {
+                var fx = App.I.cam.GetComponent<RenderFX>();
+                Debug.Log("QA fx present=" + (fx != null) + " ready=" + (fx != null && fx.Ready) + " gpu=" + (SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null));
+                var mat = fx != null ? fx.Pass : null;
+                if (mat == null) Debug.Log("QA fx no material");
+                else
+                {
+                    var src = new Texture2D(8, 8, TextureFormat.RGBAFloat, false, true);
+                    var mid = new Color(0.18f, 0.18f, 0.18f, 1f);
+                    var hot = new Color(4f, 4f, 4f, 1f);
+                    var rt = new RenderTexture(8, 8, 0, RenderTextureFormat.ARGBFloat, RenderTextureReadWrite.Linear);
+                    var back = new Texture2D(8, 8, TextureFormat.RGBAFloat, false, true);
+
+                    float Through(Color c, bool useMat = true)
+                    {
+                        var fill = new Color[64];
+                        for (int i = 0; i < fill.Length; i++) fill[i] = c;
+                        src.SetPixels(fill); src.Apply();
+                        if (useMat) Graphics.Blit(src, rt, mat); else Graphics.Blit(src, rt);
+                        RenderTexture.active = rt;
+                        back.ReadPixels(new Rect(0, 0, 8, 8), 0, 0);
+                        back.Apply();
+                        RenderTexture.active = null;
+                        var px = back.GetPixels();
+                        return px[0].grayscale;
+                    }
+
+                    float plain = Disp(Through(mid, false));
+                    // report in display values, which is what the eye sees on the screen
+                    float Disp(float lin) { return lin <= 0.0031308f ? lin * 12.92f : 1.055f * Mathf.Pow(lin, 1f / 2.4f) - 0.055f; }
+                    float m = Disp(Through(mid)), h = Disp(Through(hot));
+                    Debug.Log("QA fx plainCopy=" + plain.ToString("0.000"));
+                    Debug.Log("QA fx grey0.18=" + m.ToString("0.000") + " hot4.0=" + h.ToString("0.000") + " rolledOff=" + (h < 0.999f) + " midChanged=" + (Mathf.Abs(m - 0.18f) > 0.01f));
+                    UnityEngine.Object.DestroyImmediate(src);
+                    UnityEngine.Object.DestroyImmediate(back);
+                    rt.Release();
+                }
+            }
+            catch (System.Exception e6) { Debug.Log("QA fx THREW " + e6.Message); }
+
             // the Radiance decoder has to read a real Poly Haven sky, not just compile
             try
             {
