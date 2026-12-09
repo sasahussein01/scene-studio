@@ -58,6 +58,7 @@ public class App : MonoBehaviour
     public static App I;
 
     public Camera cam;
+    public Light sun;
     public Transform world;
     public Transform gizmoRoot;
     public List<Node> nodes = new List<Node>();
@@ -110,6 +111,8 @@ public class App : MonoBehaviour
         l.color = new Color(1f, 0.97f, 0.92f);
         l.intensity = 1.05f;
         l.transform.rotation = Quaternion.Euler(48f, -35f, 0f);
+        sun = l;
+        Look.Apply();
 
         world = new GameObject("Scene").transform;
         gizmoRoot = new GameObject("Gizmos").transform;
