@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Text.RegularExpressions;
 using UnityEngine;
 using UnityEngine.Networking;
@@ -22,6 +23,7 @@ using UnityEngine.UI;
 public class AssetItem
 {
     public string id, name, url, thumbUrl;
+    public string cat, src;   // category chip and which site it came from
     public long size;
 }
 
@@ -29,9 +31,13 @@ public static class AssetCache
 {
     public static string Dir { get { var d = Path.Combine(Io.Root, "cache"); Directory.CreateDirectory(d); return d; } }
     public static string Sub(string s) { var d = Path.Combine(Dir, s); Directory.CreateDirectory(d); return d; }
-    public static string Catalog(int kind) { return Path.Combine(Dir, kind == 0 ? "tex_catalog.txt" : kind == 1 ? "models_catalog.txt" : "sf_catalog.txt"); }
-    public static string Thumb(int kind, string id) { return Path.Combine(Sub("thumbs"), (kind == 0 ? "t_" : kind == 1 ? "m_" : "s_") + id + ".img"); }
-    public static string File_(int kind, string id) { return Path.Combine(Sub(kind == 0 ? "textures" : "models"), (kind == 2 ? "sf_" : "") + id + (kind == 0 ? ".jpg" : ".glb")); }
+    public static string Catalog(int kind) { return Path.Combine(Dir, kind == 0 ? "tex_catalog.txt" : kind == 1 ? "models_catalog.txt" : kind == 3 ? "hdri_catalog.txt" : "sf_catalog.txt"); }
+    public static string Thumb(int kind, string id) { return Path.Combine(Sub("thumbs"), (kind == 0 ? "t_" : kind == 1 ? "m_" : kind == 3 ? "h_" : "s_") + id + ".img"); }
+    public static string File_(int kind, string id)
+    {
+        if (kind == 3) return Path.Combine(Sub("hdris"), id + ".hdr");
+        return Path.Combine(Sub(kind == 0 ? "textures" : "models"), (kind == 2 ? "sf_" : "") + id + (kind == 0 ? ".jpg" : ".glb"));
+    }
 
     public static List<AssetItem> Load(int kind)
     {
@@ -43,7 +49,8 @@ public static class AssetCache
             var p = line.Split('|');
             if (p.Length < 5) continue;
             long sz; long.TryParse(p[2], out sz);
-            list.Add(new AssetItem { id = p[0], name = p[1], size = sz, url = p[3], thumbUrl = p[4] });
+            list.Add(new AssetItem { id = p[0], name = p[1], size = sz, url = p[3], thumbUrl = p[4],
+                cat = p.Length > 5 ? p[5] : "", src = p.Length > 6 ? p[6] : "" });
         }
         return list;
     }
@@ -51,7 +58,8 @@ public static class AssetCache
     public static void Save(int kind, List<AssetItem> l)
     {
         var lines = new List<string>();
-        foreach (var a in l) lines.Add(a.id + "|" + a.name.Replace("|", " ") + "|" + a.size + "|" + a.url + "|" + a.thumbUrl);
+        foreach (var a in l) lines.Add(a.id + "|" + a.name.Replace("|", " ") + "|" + a.size + "|" + a.url + "|" + a.thumbUrl
+            + "|" + (a.cat ?? "").Replace("|", " ") + "|" + (a.src ?? ""));
         File.WriteAllLines(Catalog(kind), lines.ToArray());
     }
 
@@ -83,12 +91,14 @@ public partial class UI
 {
     GameObject assetPage;
     RectTransform assetGrid;
+    RectTransform catRow;
+    string catFilter = "All";
     Text assetCacheLabel, assetStatus;
     int assetKind;
     int assetPageIdx;
     List<AssetItem> assetItems = new List<AssetItem>();
     readonly Dictionary<string, Sprite> thumbSprites = new Dictionary<string, Sprite>();
-    Button tabTex, tabMod, tabSf, sfFreeBtn, sfTokenBtn;
+    Button tabTex, tabMod, tabHd, tabSf, sfFreeBtn, sfTokenBtn;
     InputField sfSearch, sfTokenField;
     GameObject sfTokenPanel;
     Text sfTokenStatus;
@@ -102,9 +112,10 @@ public partial class UI
         assetPage = img.gameObject;
         img.transform.SetAsLastSibling();
         IconBtn(img.transform, new Vector2(-696f, 317f), 44f, "chevron_back", () => SheetSet(assetPage, false), false, 12, 0.78f);
-        tabTex = Btn(img.transform, "Textures", new Vector2(-520f, 317f), new Vector2(190f, 52f), Panel3, () => OpenAssets(0), 22, null, 14);
-        tabMod = Btn(img.transform, "Models", new Vector2(-310f, 317f), new Vector2(190f, 52f), Panel2, () => OpenAssets(1), 22, null, 14);
-        tabSf = Btn(img.transform, "Sketchfab", new Vector2(-100f, 317f), new Vector2(190f, 52f), Panel2, () => OpenAssets(2), 22, null, 14);
+        tabTex = Btn(img.transform, "Textures", new Vector2(-660f, 317f), new Vector2(160f, 52f), Panel3, () => OpenAssets(0), 21, null, 14);
+        tabMod = Btn(img.transform, "Models", new Vector2(-490f, 317f), new Vector2(160f, 52f), Panel2, () => OpenAssets(1), 21, null, 14);
+        tabHd = Btn(img.transform, "HDRIs", new Vector2(-320f, 317f), new Vector2(160f, 52f), Panel2, () => OpenAssets(3), 21, null, 14);
+        tabSf = Btn(img.transform, "Sketchfab", new Vector2(-150f, 317f), new Vector2(160f, 52f), Panel2, () => OpenAssets(2), 21, null, 14);
         assetCacheLabel = Label(img.transform, "", 18, TextDim, new Vector2(470f, 317f), new Vector2(300f, 30f), TextAnchor.MiddleRight);
         var sfield = RoundPanel(img.transform, new Vector2(285f, 317f), new Vector2(370f, 52f), Panel2, 14);
         sfSearch = sfield.gameObject.AddComponent<InputField>();
@@ -118,6 +129,7 @@ public partial class UI
         sfFreeBtn = Btn(img.transform, "Downloadable only: On", new Vector2(-380f, -334f), new Vector2(250f, 44f), Panel3, () => { sfFree = !sfFree; sfFreeBtn.GetComponentInChildren<Text>().text = "Downloadable only: " + (sfFree ? "On" : "Off"); if (Application.isPlaying) Net.I.StartCoroutine(LoadCatalog(2)); }, 17, null, 12);
         BuildSfTokenPanel(img.transform);
         Btn(img.transform, "Clear cache", new Vector2(700f, 317f), new Vector2(140f, 48f), Panel2, () => { AssetCache.Clear(); thumbSprites.Clear(); Toast("Cache cleared"); RefreshAssets(); }, 18, null, 12);
+        catRow = Rect(img.transform, "Cats", new Vector2(300f, 317f), new Vector2(700f, 52f));
         assetStatus = Label(img.transform, "", 18, TextDim, new Vector2(-40f, -334f), new Vector2(820f, 30f));
         Btn(img.transform, "Retry", new Vector2(420f, -334f), new Vector2(110f, 44f), Panel2, () =>
         {
@@ -228,6 +240,25 @@ public partial class UI
         if (Application.isPlaying) Net.I.StartCoroutine(LoadCatalog(kind));
     }
 
+    static string Rx(string s, string pattern) { var m = Regex.Match(s ?? "", pattern); return m.Success ? m.Groups[1].Value : ""; }
+
+    // ambientCG answers with one big object of assets; split it so each asset can be read on its own
+    static List<string> SplitAssets(string json)
+    {
+        var list = new List<string>();
+        int i = 0;
+        while (list.Count < 200)
+        {
+            int a = json.IndexOf("\"assetId\"", i);
+            if (a < 0) break;
+            int next = json.IndexOf("\"assetId\"", a + 8);
+            list.Add(json.Substring(a, (next < 0 ? json.Length : next) - a));
+            if (next < 0) break;
+            i = next;
+        }
+        return list;
+    }
+
     void AssetState(string msg, bool bad)
     {
         if (assetStatus != null) { assetStatus.text = msg; assetStatus.color = bad ? new Color(1f, 0.45f, 0.4f) : TextDim; }
@@ -236,7 +267,7 @@ public partial class UI
 
     IEnumerator LoadCatalog(int kind)
     {
-        AssetState("Loading " + (kind == 0 ? "textures" : kind == 1 ? "models" : "Sketchfab") + " from the network...", false);
+        AssetState("Loading " + (kind == 0 ? "textures from Poly Haven and ambientCG" : kind == 1 ? "models" : kind == 3 ? "HDRIs from Poly Haven" : "Sketchfab") + "...", false);
         var list = new List<AssetItem>();
         if (kind == 2)
         {
@@ -280,6 +311,45 @@ public partial class UI
                     list.Add(new AssetItem { id = m.Groups[1].Value, name = m.Groups[2].Value, url = "", size = 0,
                         thumbUrl = "https://cdn.polyhaven.com/asset_img/thumbs/" + m.Groups[1].Value + ".png?height=256" });
                     if (list.Count >= 120) break;
+                }
+            }
+            // a second source, so one site being down does not empty the library. ambientCG ships a
+            // zip per material, so the colour map has to be pulled out of it after the download.
+            using (var req2 = UnityWebRequest.Get("https://ambientcg.com/api/v2/full_json?type=Material&limit=60&include=downloadData"))
+            {
+                yield return req2.SendWebRequest();
+                if (req2.result == UnityWebRequest.Result.Success)
+                {
+                    int n = 0;
+                    foreach (var block in SplitAssets(req2.downloadHandler.text))
+                    {
+                        string id = Rx(block, "\"assetId\"\\s*:\\s*\"([^\"]+)\"");
+                        string nm = Rx(block, "\"displayName\"\\s*:\\s*\"([^\"]+)\"");
+                        string zip = Rx(block, "\"fullDownloadPath\"\\s*:\\s*\"([^\"]*1K-JPG\\.zip)\"");
+                        string cat = Rx(block, "\"displayCategory\"\\s*:\\s*\"([^\"]+)\"");
+                        long sz = 0; long.TryParse(Rx(block, "\"size\"\\s*:\\s*(\\d+)"), out sz);
+                        if (id == "" || zip == "") continue;
+                        list.Add(new AssetItem { id = "acg_" + id, name = nm == "" ? id : nm, url = zip, size = sz,
+                            thumbUrl = "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/thumbnail/256-PNG/" + id + ".png",
+                            cat = cat, src = "ambientcg" });
+                        if (++n >= 60) break;
+                    }
+                }
+                else AssetState("ambientCG failed: HTTP " + req2.responseCode + " " + req2.error + ". Poly Haven items still shown.", true);
+            }
+        }
+        else if (kind == 3)
+        {
+            using (var req = UnityWebRequest.Get("https://api.polyhaven.com/assets?t=hdris"))
+            {
+                yield return req.SendWebRequest();
+                if (req.result != UnityWebRequest.Result.Success) { AssetState("Poly Haven HDRIs failed: HTTP " + req.responseCode + " " + req.error + ". Showing cached items.", true); yield break; }
+                foreach (Match m in Regex.Matches(req.downloadHandler.text, "\"([a-z0-9_]+)\":\\{\"type\":0,.*?\"name\":\"([^\"]+)\""))
+                {
+                    list.Add(new AssetItem { id = m.Groups[1].Value, name = m.Groups[2].Value, url = "", size = 0,
+                        thumbUrl = "https://cdn.polyhaven.com/asset_img/thumbs/" + m.Groups[1].Value + ".png?height=256",
+                        cat = "", src = "polyhaven" });
+                    if (list.Count >= 60) break;
                 }
             }
         }
@@ -331,6 +401,24 @@ public partial class UI
         }
     }
 
+    IEnumerator LoadHdriInfo(AssetItem a)
+    {
+        using (var req = UnityWebRequest.Get("https://api.polyhaven.com/files/" + a.id))
+        {
+            yield return req.SendWebRequest();
+            if (req.result != UnityWebRequest.Result.Success) yield break;
+            // a 1k tone-mapped jpg is small enough to download and load as a texture on a phone
+            // Poly Haven lists only exr and hdr for skies, and the entry order is exr then hdr
+            var m = Regex.Match(req.downloadHandler.text, "\"1k\":\\{\"exr\":\\{[^{}]*\\},\"hdr\":\\{\"url\":\"([^\"]+)\"");
+            if (!m.Success) m = Regex.Match(req.downloadHandler.text, "\"1k\":\\{\"hdr\":\\{\"url\":\"([^\"]+)\"");
+            if (!m.Success) { AssetState("Poly Haven did not list a 1k HDR for " + a.name, true); yield break; }
+            a.url = m.Groups[1].Value;
+            a.size = 0;
+            AssetCache.Save(3, assetItems);
+            if (assetPage.activeSelf && assetKind == 3) RefreshAssets();
+        }
+    }
+
     IEnumerator LoadThumb(AssetItem a, int kind)
     {
         if (string.IsNullOrEmpty(a.thumbUrl)) yield break;
@@ -361,7 +449,42 @@ public partial class UI
                 yield return null;
             }
             if (req.result != UnityWebRequest.Result.Success) { AssetState("Download of " + a.name + " failed: HTTP " + req.responseCode + " " + req.error, true); Toast("Download failed (" + req.responseCode + ")"); yield break; }
-            File.WriteAllBytes(AssetCache.File_(kind, a.id), req.downloadHandler.data);
+            var dest = AssetCache.File_(kind, a.id);
+            if (a.url.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+            {
+                // ambientCG packs a whole PBR set in the zip; the app only wants the colour map
+                AssetState("Unpacking " + a.name + "...", false);
+                string tmp = dest + ".zip";
+                File.WriteAllBytes(tmp, req.downloadHandler.data);
+                string picked = null;
+                try
+                {
+                    using (var fs = File.OpenRead(tmp))
+                    using (var zf = new ZipArchive(fs, ZipArchiveMode.Read))
+                    {
+                        ZipArchiveEntry best = null;
+                        foreach (var e in zf.Entries)
+                        {
+                            var n = e.Name.ToLowerInvariant();
+                            if (!(n.EndsWith(".jpg") || n.EndsWith(".png"))) continue;
+                            if (n.Contains("_color") || n.Contains("_diffuse") || n.Contains("_albedo")) { best = e; break; }
+                            bool other = n.Contains("_normal") || n.Contains("_rough") || n.Contains("_ambient") || n.Contains("_displacement") || n.Contains("_metal");
+                            if (!other && best == null) best = e;
+                        }
+                        if (best != null)
+                        {
+                            using (var es = best.Open())
+                            using (var outFs = File.Create(dest)) es.CopyTo(outFs);
+                            picked = best.Name;
+                        }
+                    }
+                }
+                catch (Exception ex) { AssetState("Could not unpack " + a.name + ": " + ex.Message, true); }
+                try { File.Delete(tmp); } catch { }
+                if (picked == null) { Toast("No colour map inside " + a.name); yield break; }
+                AssetState("Unpacked " + picked + " from " + a.name, false);
+            }
+            else File.WriteAllBytes(dest, req.downloadHandler.data);
         }
         Toast("Downloaded " + a.name + " (" + AssetCache.Size(a.size) + ")");
         if (assetPage.activeSelf) RefreshAssets();
@@ -388,25 +511,46 @@ public partial class UI
         for (int i = assetGrid.childCount - 1; i >= 0; i--) Kill(assetGrid.GetChild(i).gameObject);
         tabTex.GetComponent<Image>().color = assetKind == 0 ? Panel3 : Panel2;
         tabMod.GetComponent<Image>().color = assetKind == 1 ? Panel3 : Panel2;
+        tabHd.GetComponent<Image>().color = assetKind == 3 ? Panel3 : Panel2;
         tabSf.GetComponent<Image>().color = assetKind == 2 ? Panel3 : Panel2;
         sfSearch.gameObject.SetActive(assetKind == 2);
         sfTokenBtn.gameObject.SetActive(assetKind == 2);
         sfFreeBtn.gameObject.SetActive(assetKind == 2);
         assetCacheLabel.gameObject.SetActive(assetKind != 2);
         assetCacheLabel.text = "Cache " + AssetCache.Size(AssetCache.Bytes());
+        if (catRow != null)
+        {
+            for (int i = catRow.childCount - 1; i >= 0; i--) Kill(catRow.GetChild(i).gameObject);
+            var cats = new List<string>();
+            foreach (var it in assetItems)
+                if (!string.IsNullOrEmpty(it.cat) && !cats.Contains(it.cat) && cats.Count < 4) cats.Add(it.cat);
+            if (cats.Count > 0)
+            {
+                cats.Insert(0, "All");
+                for (int i = 0; i < cats.Count; i++)
+                {
+                    var c = cats[i];
+                    Btn(catRow, c, new Vector2(-240f + i * 158f, 0f), new Vector2(150f, 44f), c == catFilter ? Panel3 : Panel2,
+                        () => { catFilter = c; assetPageIdx = 0; RefreshAssets(); }, 16, null, 12);
+                }
+            }
+        }
+        // the grid shows the filtered set, so a chip actually narrows what he is browsing
+        var shown = new List<AssetItem>();
+        foreach (var it in assetItems) if (catFilter == "All" || it.cat == catFilter) shown.Add(it);
         float ch = ((RectTransform)canvas.transform).rect.height;
         int rows = Mathf.Clamp(Mathf.FloorToInt((ch - 150f) / 285f), 1, 3);
         int cols = 6;
         float gy0 = (rows - 1) * 150f;
         int per = cols * rows;
-        int maxPage = Mathf.Max(0, (assetItems.Count - 1) / per);
+        int maxPage = Mathf.Max(0, (shown.Count - 1) / per);
         assetPageIdx = Mathf.Clamp(assetPageIdx, 0, maxPage);
-        if (assetItems.Count == 0) { Label(assetGrid, assetStatus != null && assetStatus.text.Length > 0 ? assetStatus.text : "Nothing loaded yet.", 22, TextDim, Vector2.zero, new Vector2(1100f, 40f)); return; }
+        if (shown.Count == 0) { Label(assetGrid, assetStatus != null && assetStatus.text.Length > 0 ? assetStatus.text : "Nothing loaded yet.", 22, TextDim, Vector2.zero, new Vector2(1100f, 40f)); return; }
         for (int i = 0; i < per; i++)
         {
             int idx = assetPageIdx * per + i;
-            if (idx >= assetItems.Count) break;
-            var a = assetItems[idx];
+            if (idx >= shown.Count) break;
+            var a = shown[idx];
             int kind = assetKind;
             float x = -625f + (i % cols) * 250f;
             float y = gy0 - (i / cols) * 300f;
@@ -423,6 +567,7 @@ public partial class UI
             bool have = File.Exists(AssetCache.File_(kind, a.id));
             Label(card.transform, a.name, 18, Ink, new Vector2(0f, -66f), new Vector2(216f, 26f));
             if (a.size == 0 && kind == 0 && Application.isPlaying) Net.I.StartCoroutine(LoadTexInfo(a));
+            if (a.size == 0 && kind == 3 && Application.isPlaying) Net.I.StartCoroutine(LoadHdriInfo(a));
             if (a.size > 0) Label(card.transform, AssetCache.Size(a.size), 17, new Color(0.78f, 0.78f, 0.78f, 1f), new Vector2(0f, -92f), new Vector2(216f, 22f));
             else RoundPanel(card.transform, new Vector2(0f, -92f), new Vector2(70f, 10f), Panel3, 5);
             if (have)
@@ -454,7 +599,7 @@ public partial class UI
                 }, 17, null, 10);
             }
         }
-        assetStatus.text = "Page " + (assetPageIdx + 1) + " of " + (maxPage + 1) + "   " + assetItems.Count + " items";
+        assetStatus.text = "Page " + (assetPageIdx + 1) + " of " + (maxPage + 1) + "   " + shown.Count + " items" + (catFilter == "All" ? "" : " in " + catFilter);
     }
 
     void UseAsset(AssetItem a, int kind)
@@ -468,6 +613,22 @@ public partial class UI
             matTarget.SetTexture(path);
             BindMaterial(matTarget);
             Toast("Texture applied");
+            SheetSet(assetPage, false);
+        }
+        else if (kind == 3)
+        {
+            string hdrErr;
+            var t = HdrFile.Load(File.ReadAllBytes(path), out hdrErr);
+            if (t == null) { Toast("That HDR could not be read: " + hdrErr); return; }
+            var sh = Shader.Find("Skybox/Panoramic");
+            if (sh == null) { Toast("The skybox shader is missing from this build"); return; }
+            PushUndo();
+            var m = new Material(sh);
+            m.SetTexture("_MainTex", t);
+            m.SetFloat("_Mapping", 1f);
+            m.SetFloat("_Exposure", 1f);
+            RenderSettings.skybox = m;
+            Toast("Sky applied: " + a.name);
             SheetSet(assetPage, false);
         }
         else
