@@ -211,6 +211,7 @@ public partial class UI
         }
         UpdateBoneTag();
         CamTick();
+        AnimTick();
         // play button caption follows state
         if (timelineSheet != null && timelineSheet.activeSelf && r != null)
         {
