@@ -14,6 +14,9 @@ public class Node : MonoBehaviour
     public int segs = 1;
     public MeshRenderer rend;
     public Material mat;
+    public float metallic = 0f;
+    public float gloss = 0.45f;
+    public int cull;        // 0 back faces culled, 2 both faces drawn
     public string src;      // GLB this model came from, so a project can rebuild it
 }
 
@@ -28,6 +31,9 @@ public class NodeData
     public string tex;
     public bool hidden;
     public int group;
+    public float metallic;
+    public float gloss = 0.45f;
+    public int cull;
     public int segs;
     public string src;      // imported models: path of the GLB to rebuild from
     public string rig;      // imported models: authored keys as JSON (see RigView.RigData)
@@ -569,6 +575,18 @@ public class App : MonoBehaviour
         UI.I.RefreshToolbar();
     }
 
+    // one place that pushes a node's material values into its material, so a reload and a tap
+    // always end up the same
+    public static void ApplyMat(Node n)
+    {
+        if (n == null || n.mat == null) return;
+        n.mat.color = n.color;
+        if (n.mat.HasProperty("_Metallic")) n.mat.SetFloat("_Metallic", n.metallic);
+        if (n.mat.HasProperty("_Glossiness")) n.mat.SetFloat("_Glossiness", n.gloss);
+        if (n.mat.HasProperty("_Cull")) n.mat.SetFloat("_Cull", n.cull);
+        if (n.mat.HasProperty("_GlossMapScale")) n.mat.SetFloat("_GlossMapScale", n.gloss);
+    }
+
     public Node Add(string kind, Vector3? pos = null)
     {
         var go = Prims.Create(kind);
@@ -581,7 +599,8 @@ public class App : MonoBehaviour
         var srcMat = Resources.Load<Material>("Materials/MatDefault");
         n.mat = srcMat != null ? new Material(srcMat) : new Material(Shader.Find("Standard"));
         n.mat.color = n.color;
-        n.mat.SetFloat("_Glossiness", 0.45f);
+        n.gloss = 0.45f;
+        ApplyMat(n);
         n.rend.sharedMaterial = n.mat;
         nodes.Add(n);
         Select(n);
@@ -665,6 +684,7 @@ public class App : MonoBehaviour
             nd.group = n.group;
             nd.segs = n.segs;
             nd.src = n.src;
+            nd.metallic = n.metallic; nd.gloss = n.gloss; nd.cull = n.cull;
             var rv = n.GetComponent<RigView>();
             if (rv != null) nd.rig = JsonUtility.ToJson(rv.SaveKeys());
             d.nodes.Add(nd);
@@ -699,6 +719,8 @@ public class App : MonoBehaviour
             if (nd.segs > 0) SetSegments(n, nd.segs);
             n.hidden = nd.hidden;
             n.group = nd.group;
+            n.metallic = nd.metallic; n.gloss = nd.gloss > 0f ? nd.gloss : 0.45f; n.cull = nd.cull;
+            ApplyMat(n);
             n.gameObject.SetActive(!nd.hidden);
         }
         CamTrack.Load(d);
