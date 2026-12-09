@@ -186,10 +186,9 @@ public static class QaHarness
                         return px[0].grayscale;
                     }
 
-                    float plain = Disp(Through(mid, false));
+                    float plain = Through(mid, false);
                     // report in display values, which is what the eye sees on the screen
-                    float Disp(float lin) { return lin <= 0.0031308f ? lin * 12.92f : 1.055f * Mathf.Pow(lin, 1f / 2.4f) - 0.055f; }
-                    float m = Disp(Through(mid)), h = Disp(Through(hot));
+                    float m = Through(mid), h = Through(hot);
                     Debug.Log("QA fx plainCopy=" + plain.ToString("0.000"));
                     Debug.Log("QA fx grey0.18=" + m.ToString("0.000") + " hot4.0=" + h.ToString("0.000") + " rolledOff=" + (h < 0.999f) + " midChanged=" + (Mathf.Abs(m - 0.18f) > 0.01f));
                     UnityEngine.Object.DestroyImmediate(src);
