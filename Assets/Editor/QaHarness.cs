@@ -63,6 +63,22 @@ public static class QaHarness
         Priv(ui, "Awake");
         Debug.Log("QA toast row present: " + (ToastText() != null));
 
+        // every icon name the UI asks for must draw something. A name IconGen does not know comes
+        // back as a fully transparent sprite, which is an invisible button on screen.
+        string[] iconNames = { "move","rotate","scale","material","segments","copy","hide","delete","group","pivot","rigging","export",
+            "mode_object","mode_face","mode_edge","mode_vertex","pencil","search","import","clock","sparkle","shape_cube","shape_pyramid",
+            "shape_sphere","shape_cylinder","shape_plane","shape_torus","chevron","home","menu","undo","redo","refresh","gear","plus" };
+        int blank = 0;
+        foreach (var nm in iconNames)
+        {
+            var sp = IconGen.Get(nm);
+            int cov = 0;
+            if (sp != null && sp.texture != null)
+                foreach (var px in sp.texture.GetPixels()) if (px.a > 0.02f) cov++;
+            if (cov == 0) { blank++; Debug.Log("QA icon BLANK: " + nm); }
+        }
+        Debug.Log("QA icons checked=" + iconNames.Length + " blank=" + blank);
+
         string[] tools = { "Move", "Rotate", "Scale", "Material", "Smoothing", "Copy", "Hide", "Delete", "Group", "Segments", "Pivot", "Rigging", "Add", "Export" };
         // Export goes last: in this harness it has killed the run before, so everything else must
         // have reported before it can take the process down
