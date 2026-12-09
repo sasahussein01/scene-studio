@@ -47,6 +47,12 @@ public partial class UI
             if (CamTrack.time >= CamTrack.dur - 0.001f) CamTrack.time = 0f;
             RefreshCamPanel();
         }, 21, null, 13);
+        Btn(c, "Render", new Vector2(300f, 42f), new Vector2(130f, 52f), Blue, () =>
+        {
+            var msg = VideoExport.Start();
+            if (!string.IsNullOrEmpty(msg)) Toast(msg);
+            else Toast("Rendering the camera move to video...");
+        }, 20, null, 13);
         Btn(c, "Clear", new Vector2(170f, 42f), new Vector2(110f, 52f), Panel3, () =>
         {
             CamTrack.Clear();
