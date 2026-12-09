@@ -167,22 +167,6 @@ public static class IconGen
                 Line(px, 22, 48, 38, 48, c);
                 Line(px, 58, 48, 74, 48, c);
                 break;
-        }
-        var tex = new Texture2D(N, N, TextureFormat.RGBA32, false);
-        tex.SetPixels(px);
-        tex.Apply();
-        tex.filterMode = FilterMode.Bilinear;
-        return Sprite.Create(tex, new Rect(0, 0, N, N), new Vector2(0.5f, 0.5f));
-    }
-
-    static void Box(Color[] px, int cx, int cy, int hw, int hh, Color c)
-    {
-        Line(px, cx - hw, cy - hh, cx + hw, cy - hh, c);
-        Line(px, cx + hw, cy - hh, cx + hw, cy + hh, c);
-        Line(px, cx + hw, cy + hh, cx - hw, cy + hh, c);
-        Line(px, cx - hw, cy + hh, cx - hw, cy - hh, c);
-    }
-
             // these thirteen names were requested by the UI but had no drawing, so their sprites
             // came out fully transparent: an invisible left rail, invisible Add/Segments/Rigging
             // icons and invisible shape cards. Every one below is drawn here now.
@@ -247,6 +231,26 @@ public static class IconGen
                 Line(px, 34, 34, 62, 62, c);
                 Line(px, 62, 34, 34, 62, c);
                 break;
+            case "shape_sphere":
+                Ellipse(px, 48, 48, 30, 30, c);
+                Ellipse(px, 40, 42, 22, 22, c);
+                break;
+            case "shape_cylinder":
+                Ellipse(px, 48, 66, 24, 9, c);
+                Ellipse(px, 48, 32, 24, 9, c);
+                Line(px, 24, 32, 24, 66, c);
+                Line(px, 72, 32, 72, 66, c);
+                break;
+            case "shape_plane":
+                Line(px, 26, 38, 60, 26, c);
+                Line(px, 60, 26, 70, 52, c);
+                Line(px, 70, 52, 36, 64, c);
+                Line(px, 36, 64, 26, 38, c);
+                break;
+            case "shape_torus":
+                Ellipse(px, 48, 48, 30, 20, c);
+                Ellipse(px, 48, 48, 13, 8, c);
+                break;
             case "shape_cube":
                 Iso(px, 48, 48, 30, 18, c);
                 break;
@@ -256,6 +260,22 @@ public static class IconGen
                 Line(px, 26, 62, 70, 62, c);
                 Line(px, 48, 26, 48, 62, c);
                 break;
+        }
+        var tex = new Texture2D(N, N, TextureFormat.RGBA32, false);
+        tex.SetPixels(px);
+        tex.Apply();
+        tex.filterMode = FilterMode.Bilinear;
+        return Sprite.Create(tex, new Rect(0, 0, N, N), new Vector2(0.5f, 0.5f));
+    }
+
+    static void Box(Color[] px, int cx, int cy, int hw, int hh, Color c)
+    {
+        Line(px, cx - hw, cy - hh, cx + hw, cy - hh, c);
+        Line(px, cx + hw, cy - hh, cx + hw, cy + hh, c);
+        Line(px, cx + hw, cy + hh, cx - hw, cy + hh, c);
+        Line(px, cx - hw, cy + hh, cx - hw, cy - hh, c);
+    }
+
     static void Iso(Color[] px, int cx, int cy, int hw, int hh, Color c)
     {
         // isometric cube: top diamond + left/right faces
