@@ -488,6 +488,9 @@ public partial class UI
         }
         Toast("Downloaded " + a.name + " (" + AssetCache.Size(a.size) + ")");
         if (assetPage.activeSelf) RefreshAssets();
+        // a download that lands and then waits for a second tap is a dead end; take it straight into
+        // the scene or onto the selected material, which is what the tap was for
+        UseAsset(a, kind);
     }
 
     Sprite ThumbSprite(int kind, string id)
