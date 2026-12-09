@@ -49,7 +49,11 @@ Shader "Hidden/SceneStudio/Agx"
 
             fixed4 frag (v2f_img i) : SV_Target
             {
-                float3 c = tex2D(_MainTex, i.uv).rgb * _Exposure;
+                // the project stays in gamma colour space so the shader cache stays warm; the frame is
+                // linearised here, graded and tone mapped, then written back as display values
+                float3 c = tex2D(_MainTex, i.uv).rgb;
+                c = (c <= 0.04045) ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4);
+                c *= _Exposure;
 
                 // punchy: a little extra separation and colour before the curve, which is what makes
                 // the default AgX look flat on a phone screen
@@ -63,9 +67,6 @@ Shader "Hidden/SceneStudio/Agx"
                 float2 d = i.uv - 0.5;
                 c *= saturate(1.0 - _Vignette * dot(d, d) * 2.2);
 
-                // AgX output is display-referred, but in a Linear project the backbuffer is encoded
-                // to sRGB on write, so undo that encoding here or the frame comes out washed out
-                c = (c <= 0.04045) ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4);
                 return fixed4(c, 1.0);
             }
             ENDCG
