@@ -1019,7 +1019,7 @@ public partial class UI : MonoBehaviour
             {
                 texSwatch = Panel(cell.transform, new Vector2(0f, 8f), new Vector2(46f, 46f), Panel2);
                 texSwatch.raycastTarget = false;
-                cbtn.onClick.AddListener(() => OpenAssets(0));
+                cbtn.onClick.AddListener(() => OpenTexSheet());
             }
             else if (i == 2)
             {
@@ -1189,13 +1189,8 @@ public partial class UI : MonoBehaviour
         segVal = Label(img.transform, "1", 18, Accent, new Vector2(-210f, 80f), new Vector2(60f, 30f), TextAnchor.MiddleLeft);
         Label(img.transform, "regenerates the selected primitive", 15, Dim, new Vector2(60f, 80f), new Vector2(340f, 26f), TextAnchor.MiddleLeft);
 
-        string[] extra = { "Extrude", "Line Cut", "Loop Cut", "Mirror", "Detach", "Dissolve", "Fill" };
-        for (int i = 0; i < extra.Length; i++)
-        {
-            var e = RoundPanel(img.transform, new Vector2(-660f + i * 128f, -30f), new Vector2(118f, 66f), new Color(0.13f, 0.13f, 0.13f, 1f), 12);
-            Label(e.transform, extra[i], 13, Dim, new Vector2(0f, 12f), new Vector2(112f, 20f));
-            Label(e.transform, "soon", 10, new Color(0.33f, 0.33f, 0.33f, 1f), new Vector2(0f, -12f), new Vector2(112f, 16f));
-        }
+        // the seven "soon" tiles that used to sit here were the clearest dead controls in the app
+        Label(img.transform, "Segments rebuilds a primitive at a higher subdivision. Mesh editing tools are not in this build.", 15, Dim, new Vector2(-280f, -30f), new Vector2(1000f, 26f), TextAnchor.MiddleLeft);
         meshSheet.SetActive(false);
     }
 
