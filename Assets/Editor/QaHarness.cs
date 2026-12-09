@@ -156,6 +156,23 @@ public static class QaHarness
                 Debug.Log("QA cam sheet toggled: " + (uiObj != null && mi != null));
             }
             catch (System.Exception e4) { Debug.Log("QA cam THREW " + e4.Message); }
+            // the Radiance decoder has to read a real Poly Haven sky, not just compile
+            try
+            {
+                var hb = System.IO.File.ReadAllBytes("/downloads/test_sky.hdr");
+                string he;
+                var ht = HdrFile.Load(hb, out he);
+                if (ht == null) Debug.Log("QA hdr FAILED " + he);
+                else
+                {
+                    var mid = ht.GetPixel(ht.width / 2, ht.height / 2);
+                    var top = ht.GetPixel(ht.width / 2, ht.height - 2);
+                    Debug.Log("QA hdr ok " + ht.width + "x" + ht.height + " fmt=" + ht.format
+                        + " mid=(" + mid.r.ToString("0.000") + "," + mid.g.ToString("0.000") + "," + mid.b.ToString("0.000") + ")"
+                        + " top=(" + top.r.ToString("0.000") + "," + top.g.ToString("0.000") + "," + top.b.ToString("0.000") + ")");
+                }
+            }
+            catch (System.Exception e5) { Debug.Log("QA hdr THREW " + e5.Message); }
             Debug.Log("QA anim | keys=" + ObjAnim.KeyCount(n) + " mid=" + p2.ToString("F2") + " reloadKeys=" + ObjAnim.KeyCount(copy) + " reloadMid=" + p3.ToString("F2") + " match=" + (Vector3.Distance(p2, p3) < 1e-3f));
         }
         catch (System.Exception e) { Debug.Log("QA anim THREW " + e.Message); }
