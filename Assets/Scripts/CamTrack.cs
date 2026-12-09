@@ -25,9 +25,10 @@ public class CamKey
 public static class CamTrack
 {
     public static readonly List<CamKey> keys = new List<CamKey>();
-    public static float dur = 6f;
-    public static int fps = 30;
-    public static float time;
+    // the camera shares the object timeline, so a key at 2 s means the same thing in both panels
+    public static float dur { get { return ObjAnim.dur; } set { ObjAnim.dur = value; } }
+    public static int fps { get { return ObjAnim.fps; } set { ObjAnim.fps = value; } }
+    public static float time { get { return ObjAnim.time; } set { ObjAnim.time = value; } }
     public static bool playing;
     public static bool preview;   // true while the viewport camera is driven by the track
     public static int easeMode = 1;   // easing applied to newly inserted keys: 0 linear, 1 smooth
