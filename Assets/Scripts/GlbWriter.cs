@@ -263,6 +263,149 @@ public static class GlbWriter
         return "Exported animated GLB\n" + path + "\nbones " + bones.Count + ", skins " + skins.Count + ", channels " + channels.Count + ", animated bones " + animatedBones + ", last key " + lastTime.ToString("0.00") + " s, " + total + " bytes";
     }
 
+    // The whole scene as one GLB, with object animation baked at the project frame rate. Baking
+    // rather than writing the raw keys keeps the easing exactly as it plays in the app, and it is
+    // what any DCC expects to read back.
+    public static string ExportScene(List<Node> nodes, float dur, int fps, string path)
+    {
+        if (nodes == null || nodes.Count == 0) return "Nothing to export";
+        var bin = new Bin();
+        var accessors = new List<string>();
+        var meshes = new List<string>();
+        var materials = new List<string>();
+        var nodesJson = new List<string>();
+        var channels = new List<string>();
+        var samplers = new List<string>();
+
+        int Accessor(int view, int count, string type, int comp, string minMax)
+        {
+            accessors.Add("{\"bufferView\":" + view + ",\"componentType\":" + comp + ",\"count\":" + count + ",\"type\":\"" + type + "\"" + (minMax.Length > 0 ? "," + minMax : "") + "}");
+            return accessors.Count - 1;
+        }
+
+        var exported = new List<Node>();
+        int animated = 0;
+        float lastTime = 0f;
+        int fpsUse = Mathf.Clamp(fps <= 0 ? 30 : fps, 1, 120);
+
+        for (int i = 0; i < nodes.Count; i++)
+        {
+            var n = nodes[i];
+            if (n == null || n.hidden) continue;
+            var mf = n.GetComponent<MeshFilter>();
+            var mr = n.GetComponent<MeshRenderer>();
+            if (mf == null || mf.sharedMesh == null || mr == null) continue;
+            var mesh = mf.sharedMesh;
+
+            var verts = mesh.vertices;
+            var norms = mesh.normals;
+            var uvs = mesh.uv;
+            var pos = new List<float>(); var nrm = new List<float>(); var uv = new List<float>();
+            for (int v = 0; v < verts.Length; v++)
+            {
+                pos.Add(verts[v].x); pos.Add(verts[v].y); pos.Add(verts[v].z);
+                var nn = v < norms.Length ? norms[v] : Vector3.up;
+                nrm.Add(nn.x); nrm.Add(nn.y); nrm.Add(nn.z);
+                var u = v < uvs.Length ? uvs[v] : Vector2.zero;
+                uv.Add(u.x); uv.Add(u.y);
+            }
+            int posAcc = Accessor(bin.AddView(Floats(pos), 34962), verts.Length, "VEC3", 5126, "\"min\":[" + Min3(verts) + "],\"max\":[" + Max3(verts) + "]");
+            int nrmAcc = Accessor(bin.AddView(Floats(nrm), 34962), verts.Length, "VEC3", 5126, "");
+            int uvAcc = Accessor(bin.AddView(Floats(uv), 34962), verts.Length, "VEC2", 5126, "");
+
+            var tris = mesh.triangles;
+            int idxAcc;
+            if (verts.Length <= 65535)
+            {
+                var us = new List<int>(tris);
+                idxAcc = Accessor(bin.AddView(UShorts(us), 34963), tris.Length, "SCALAR", 5123, "");
+            }
+            else
+            {
+                var ui = new List<int>(tris);
+                idxAcc = Accessor(bin.AddView(UInts(ui), 34963), tris.Length, "SCALAR", 5125, "");
+            }
+
+            var col = n.color;
+            materials.Add("{\"name\":\"mat" + i + "\",\"pbrMetallicRoughness\":{\"baseColorFactor\":[" + F(col.r) + "," + F(col.g) + "," + F(col.b) + "," + F(col.a) + "],\"metallicFactor\":" + F(n.metallic) + ",\"roughnessFactor\":" + F(1f - n.gloss) + "}}");
+            meshes.Add("{\"name\":\"mesh" + i + "\",\"primitives\":[{\"attributes\":{\"POSITION\":" + posAcc + ",\"NORMAL\":" + nrmAcc + ",\"TEXCOORD_0\":" + uvAcc + "},\"indices\":" + idxAcc + ",\"material\":" + (materials.Count - 1) + "}]}");
+
+            int nodeIdx = nodesJson.Count + 1;   // node 0 is the scene root
+            var p0 = n.transform.position; var q0 = n.transform.rotation; var s0 = n.transform.localScale;
+            nodesJson.Add("{\"name\":\"" + Esc(n.kind + "_" + i) + "\",\"mesh\":" + (meshes.Count - 1) +
+                ",\"translation\":[" + F(p0.x) + "," + F(p0.y) + "," + F(p0.z) + "]" +
+                ",\"rotation\":[" + F(q0.x) + "," + F(q0.y) + "," + F(q0.z) + "," + F(q0.w) + "]" +
+                ",\"scale\":[" + F(s0.x) + "," + F(s0.y) + "," + F(s0.z) + "]}");
+            exported.Add(n);
+
+            if (n.keys == null || n.keys.Count == 0) continue;
+
+            // bake the object's move at the frame rate
+            int frames = Mathf.Max(1, Mathf.CeilToInt(dur * fpsUse));
+            var times = new List<float>();
+            var tr = new List<float>(); var ro = new List<float>(); var sc = new List<float>();
+            for (int f = 0; f <= frames; f++)
+            {
+                float t = Mathf.Min(dur, f / (float)fpsUse);
+                times.Add(t);
+                Vector3 p; Quaternion r; Vector3 s3;
+                ObjAnim.Sample(n, t, out p, out r, out s3);
+                tr.Add(p.x); tr.Add(p.y); tr.Add(p.z);
+                ro.Add(r.x); ro.Add(r.y); ro.Add(r.z); ro.Add(r.w);
+                sc.Add(s3.x); sc.Add(s3.y); sc.Add(s3.z);
+            }
+            if (times.Count > 0 && times[times.Count - 1] > lastTime) lastTime = times[times.Count - 1];
+            int tAcc = Accessor(bin.AddView(Floats(times), 0), times.Count, "SCALAR", 5126,
+                "\"min\":[" + F(times[0]) + "],\"max\":[" + F(times[times.Count - 1]) + "]");
+            int trAcc = Accessor(bin.AddView(Floats(tr), 0), times.Count, "VEC3", 5126, "");
+            int roAcc = Accessor(bin.AddView(Floats(ro), 0), times.Count, "VEC4", 5126, "");
+            int scAcc = Accessor(bin.AddView(Floats(sc), 0), times.Count, "VEC3", 5126, "");
+            samplers.Add("{\"input\":" + tAcc + ",\"output\":" + trAcc + ",\"interpolation\":\"LINEAR\"}");
+            channels.Add("{\"sampler\":" + (samplers.Count - 1) + ",\"target\":{\"node\":" + nodeIdx + ",\"path\":\"translation\"}}");
+            samplers.Add("{\"input\":" + tAcc + ",\"output\":" + roAcc + ",\"interpolation\":\"LINEAR\"}");
+            channels.Add("{\"sampler\":" + (samplers.Count - 1) + ",\"target\":{\"node\":" + nodeIdx + ",\"path\":\"rotation\"}}");
+            samplers.Add("{\"input\":" + tAcc + ",\"output\":" + scAcc + ",\"interpolation\":\"LINEAR\"}");
+            channels.Add("{\"sampler\":" + (samplers.Count - 1) + ",\"target\":{\"node\":" + nodeIdx + ",\"path\":\"scale\"}}");
+            animated++;
+        }
+
+        if (meshes.Count == 0) return "Nothing visible to export";
+
+        var kids = new List<string>();
+        for (int i = 0; i < nodesJson.Count; i++) kids.Add((i + 1).ToString());
+        var gltf = new StringBuilder();
+        gltf.Append("{\"asset\":{\"version\":\"2.0\",\"generator\":\"Scene Studio\"},");
+        gltf.Append("\"scene\":0,\"scenes\":[{\"nodes\":[0]}],");
+        gltf.Append("\"nodes\":[{\"name\":\"SceneStudioRoot\",\"children\":[" + string.Join(",", kids.ToArray()) + "]}");
+        foreach (var nj in nodesJson) gltf.Append("," + nj);
+        gltf.Append("],\"meshes\":[" + string.Join(",", meshes.ToArray()) + "]");
+        gltf.Append(",\"materials\":[" + string.Join(",", materials.ToArray()) + "]");
+        if (channels.Count > 0)
+            gltf.Append(",\"animations\":[{\"name\":\"My clip\",\"channels\":[" + string.Join(",", channels.ToArray()) + "],\"samplers\":[" + string.Join(",", samplers.ToArray()) + "]}]");
+        gltf.Append(",\"accessors\":[" + string.Join(",", accessors.ToArray()) + "]");
+        gltf.Append(",\"bufferViews\":[" + string.Join(",", bin.views.ToArray()) + "]");
+        gltf.Append(",\"buffers\":[{\"byteLength\":" + bin.bytes.Count + "}]}");
+        Write(path, gltf, bin);
+        return "Exported scene GLB\n" + path + "\nobjects " + exported.Count + ", animated " + animated + ", channels " + channels.Count + ", last key " + lastTime.ToString("0.00") + " s, " + (bin.bytes.Count + gltf.Length) + " bytes";
+    }
+
+    static void Write(string path, StringBuilder gltf, Bin bin)
+    {
+        var json = Encoding.UTF8.GetBytes(gltf.ToString());
+        int jsonPad = (4 - json.Length % 4) % 4;
+        int binPad = (4 - bin.bytes.Count % 4) % 4;
+        int total = 12 + 8 + json.Length + jsonPad + 8 + bin.bytes.Count + binPad;
+        using (var fs = new FileStream(path, FileMode.Create, FileAccess.Write))
+        using (var w = new BinaryWriter(fs))
+        {
+            w.Write(0x46546C67u); w.Write(2u); w.Write((uint)total);
+            w.Write((uint)(json.Length + jsonPad)); w.Write(0x4E4F534Au);
+            w.Write(json); for (int i = 0; i < jsonPad; i++) w.Write((byte)0x20);
+            w.Write((uint)(bin.bytes.Count + binPad)); w.Write(0x004E4942u);
+            w.Write(bin.bytes.ToArray()); for (int i = 0; i < binPad; i++) w.Write((byte)0);
+        }
+    }
+
     static string F(float v) { return v.ToString("0.#####"); }
     static string Esc(string s) { return (s ?? "").Replace("\\", "\\\\").Replace("\"", "\\\""); }
     static string Min3(Vector3[] v)
