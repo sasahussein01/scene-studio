@@ -355,6 +355,20 @@ public partial class UI
         }
         else
         {
+            using (var req3 = UnityWebRequest.Get("https://api.polyhaven.com/assets?t=models"))
+            {
+                yield return req3.SendWebRequest();
+                if (req3.result == UnityWebRequest.Result.Success)
+                {
+                    foreach (Match m in Regex.Matches(req3.downloadHandler.text, "\"([A-Za-z0-9_]+)\":\\{\"type\":2,.*?\"name\":\"([^\"]+)\""))
+                    {
+                        list.Add(new AssetItem { id = "ph_" + m.Groups[1].Value, name = m.Groups[2].Value, url = "", size = 0,
+                            thumbUrl = "https://cdn.polyhaven.com/asset_img/thumbs/" + m.Groups[1].Value + ".png?height=256",
+                            cat = "", src = "polyhaven" });
+                        if (list.Count >= 40) break;
+                    }
+                }
+            }
             using (var req = UnityWebRequest.Get("https://grab3d.com/api/v1/models.json"))
             {
                 yield return req.SendWebRequest();
@@ -567,7 +581,7 @@ public partial class UI
                 ti.color = Panel3;
                 if (Application.isPlaying && !File.Exists(AssetCache.Thumb(kind, a.id))) Net.I.StartCoroutine(LoadThumb(a, kind));
             }
-            bool have = File.Exists(AssetCache.File_(kind, a.id));
+            bool have = File.Exists(AssetCache.File_(kind, a.id)) || (a.src == "polyhaven" && kind == 1 && PolyModels.Cached(a.id) != null);
             Label(card.transform, a.name, 18, Ink, new Vector2(0f, -66f), new Vector2(216f, 26f));
             if (a.size == 0 && kind == 0 && Application.isPlaying) Net.I.StartCoroutine(LoadTexInfo(a));
             if (a.size == 0 && kind == 3 && Application.isPlaying) Net.I.StartCoroutine(LoadHdriInfo(a));
@@ -598,6 +612,10 @@ public partial class UI
                         }
                         Net.I.StartCoroutine(DownloadSketchfab(item));
                     }
+                    else if (kind == 1 && item.src == "polyhaven")
+                        Net.I.StartCoroutine(PolyModels.Fetch(item.id.Substring(3), item.name,
+                            msg => AssetState(msg, false),
+                            path => { if (path != null && File.Exists(path)) { AssetState("Model ready", false); UseAsset(item, kind); } else { AssetState(path ?? "Model download failed", true); Toast(path ?? "Model download failed"); } }));
                     else Net.I.StartCoroutine(DownloadAsset(item, kind));
                 }, 17, null, 10);
             }
@@ -607,7 +625,7 @@ public partial class UI
 
     void UseAsset(AssetItem a, int kind)
     {
-        var path = AssetCache.File_(kind, a.id);
+        var path = a.src == "polyhaven" && kind == 1 ? (PolyModels.Cached(a.id) ?? AssetCache.File_(kind, a.id)) : AssetCache.File_(kind, a.id);
         if (!File.Exists(path)) return;
         if (kind == 0)
         {
