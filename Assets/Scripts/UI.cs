@@ -617,8 +617,8 @@ public partial class UI : MonoBehaviour
         sr.content = content; sr.horizontal = true; sr.vertical = false; sr.viewport = vp;
         vp.gameObject.AddComponent<RectMask2D>();
 
-        string[] tools = { "Move", "Rotate", "Scale", "Material", "Smoothing", "Copy", "Hide", "Delete", "Group", "Segments", "Pivot", "Rigging", "Animate", "Add", "Export" };
-        string[] icons = { "move", "rotate", "scale", "material", "segments", "copy", "hide", "delete", "group", "segments", "pivot", "rigging", "clock", "segments", "export" };
+        string[] tools = { "Move", "Rotate", "Scale", "Material", "Smoothing", "Copy", "Hide", "Delete", "Group", "Segments", "Pivot", "Rigging", "Animate", "Cam", "Add", "Export" };
+        string[] icons = { "move", "rotate", "scale", "material", "segments", "copy", "hide", "delete", "group", "segments", "pivot", "rigging", "clock", "camera", "segments", "export" };
         for (int i = 0; i < tools.Length; i++)
         {
             var name = tools[i];
@@ -781,6 +781,10 @@ public partial class UI : MonoBehaviour
             case "Animate":
                 if (app.selected == null) { Toast("Select an object first, then set its keys"); return; }
                 ToggleAnimSheet();
+                break;
+            case "Cam":
+                ToggleCamSheet();
+                Toast("Camera move: keys sit on the same timeline as object animation");
                 break;
             case "Export": ExportGlb(); break;
         }
