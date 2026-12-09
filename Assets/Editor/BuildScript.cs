@@ -116,9 +116,37 @@ public class BuildScript
         foreach (var f in report.GetFiles())
             if (f.path != null && f.path.ToLowerInvariant().Contains("gltfpbr")) { gltfFiles++; Debug.Log("EXPORT included " + f.path + " role=" + f.role); }
         Debug.Log("EXPORT gltf shader files in build: " + gltfFiles + " of " + report.GetFiles().Length + " files");
+        AddAndroidPermissions("/downloads/unity/apkexport/launcher/src/main/AndroidManifest.xml");
         if (report.summary.result != BuildResult.Succeeded) EditorApplication.Exit(1);
     }
 
+
+    // The app reads images from Pictures/DCIM/Download for textures, so it has to declare that.
+    static void AddAndroidPermissions(string manifest)
+    {
+        try
+        {
+            if (!System.IO.File.Exists(manifest)) { Debug.LogError("EXPORT no manifest at " + manifest); return; }
+            var text = System.IO.File.ReadAllText(manifest);
+            string[] perms =
+            {
+                "android.permission.READ_MEDIA_IMAGES",
+                "android.permission.READ_EXTERNAL_STORAGE",
+                "android.permission.INTERNET"
+            };
+            var add = "";
+            foreach (var p in perms)
+                if (!text.Contains(p))
+                    add += "    <uses-permission android:name=\"" + p + "\" />\n";
+            if (add.Length == 0) { Debug.Log("EXPORT manifest already has the permissions"); return; }
+            int at = text.IndexOf("<application");
+            if (at < 0) { Debug.LogError("EXPORT manifest has no <application>"); return; }
+            text = text.Insert(at, add);
+            System.IO.File.WriteAllText(manifest, text);
+            Debug.Log("EXPORT manifest permissions added: " + add.Replace("\n", " "));
+        }
+        catch (System.Exception e) { Debug.LogError("EXPORT manifest patch failed: " + e.Message); }
+    }
 
     static void ApplyPlayerSettings()
     {
