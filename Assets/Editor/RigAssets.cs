@@ -24,6 +24,53 @@ public static class RigAssets
                 Debug.Log("BUILD cam path material at " + cp);
             }
         }
+        // glTFast turns these keywords on at runtime, and a build only compiles the combinations a
+        // material in the build actually asks for. Pinning the shader compiles all 1328 and
+        // OOM-kills this box; declaring the dozen combinations that matter compiles those and no
+        // more, which is the shader-variant-collection idea without a collection asset.
+        System.IO.Directory.CreateDirectory("Assets/Resources/Materials/GltfVariants");
+        var vsh = Shader.Find("glTF/PbrMetallicRoughness");
+        var ush = Shader.Find("glTF/Unlit");
+        string[][] combos =
+        {
+            new string[0],
+            new[] { "_NORMALMAP" },
+            new[] { "_EMISSION" },
+            new[] { "_METALLICGLOSSMAP" },
+            new[] { "_METALLICGLOSSMAP", "_NORMALMAP" },
+            new[] { "_OCCLUSION" },
+            new[] { "_OCCLUSION", "_METALLICGLOSSMAP" },
+            new[] { "_ALPHABLEND_ON" },
+            new[] { "_ALPHATEST_ON" },
+            new[] { "_ALPHAPREMULTIPLY_ON" },
+            new[] { "_TEXTURE_TRANSFORM" },
+            new[] { "_NORMALMAP", "_EMISSION", "_METALLICGLOSSMAP" },
+            new[] { "_ALPHABLEND_ON", "_NORMALMAP" },
+            new[] { "_ALPHABLEND_ON", "_METALLICGLOSSMAP" }
+        };
+        if (vsh != null)
+            for (int i = 0; i < combos.Length; i++)
+            {
+                var path = "Assets/Resources/Materials/GltfVariants/MatGltfVar" + i.ToString("00") + ".mat";
+                var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+                if (m == null) { m = new Material(vsh); AssetDatabase.CreateAsset(m, path); }
+                m.shader = vsh;
+                m.SetColor("_Color", Color.white);
+                foreach (var kw in combos[i]) m.EnableKeyword(kw);
+                EditorUtility.SetDirty(m);
+            }
+        if (ush != null)
+        {
+            var up = "Assets/Resources/Materials/GltfVariants/MatGltfUnlitAlpha.mat";
+            var um = AssetDatabase.LoadAssetAtPath<Material>(up);
+            if (um == null) { um = new Material(ush); AssetDatabase.CreateAsset(um, up); }
+            um.shader = ush;
+            um.EnableKeyword("_ALPHABLEND_ON");
+            EditorUtility.SetDirty(um);
+        }
+        AssetDatabase.SaveAssets();
+        Debug.Log("BUILD gltf variant materials: " + combos.Length + " lit, 1 unlit");
+
         var gp = "Assets/Resources/Materials/MatGltfDefault.mat";
         var gm = AssetDatabase.LoadAssetAtPath<Material>(gp);
         var gsh = Shader.Find("glTF/PbrMetallicRoughness");
