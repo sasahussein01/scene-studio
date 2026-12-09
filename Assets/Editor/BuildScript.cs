@@ -117,6 +117,7 @@ public class BuildScript
             if (f.path != null && f.path.ToLowerInvariant().Contains("gltfpbr")) { gltfFiles++; Debug.Log("EXPORT included " + f.path + " role=" + f.role); }
         Debug.Log("EXPORT gltf shader files in build: " + gltfFiles + " of " + report.GetFiles().Length + " files");
         AddAndroidPermissions("/downloads/unity/apkexport/launcher/src/main/AndroidManifest.xml");
+        CopyAndroidJava();
         if (report.summary.result != BuildResult.Succeeded) EditorApplication.Exit(1);
     }
 
@@ -132,20 +133,72 @@ public class BuildScript
             {
                 "android.permission.READ_MEDIA_IMAGES",
                 "android.permission.READ_EXTERNAL_STORAGE",
-                "android.permission.INTERNET"
+                "android.permission.INTERNET",
+                "android.permission.FOREGROUND_SERVICE",
+                "android.permission.FOREGROUND_SERVICE_DATA_SYNC",
+                "android.permission.POST_NOTIFICATIONS"
             };
             var add = "";
             foreach (var p in perms)
                 if (!text.Contains(p))
                     add += "    <uses-permission android:name=\"" + p + "\" />\n";
-            if (add.Length == 0) { Debug.Log("EXPORT manifest already has the permissions"); return; }
+            if (add.Length == 0) { Debug.Log("EXPORT manifest already has the permissions"); }
             int at = text.IndexOf("<application");
             if (at < 0) { Debug.LogError("EXPORT manifest has no <application>"); return; }
-            text = text.Insert(at, add);
+            if (add.Length > 0) text = text.Insert(at, add);
+
+            // the video render runs in a foreground service, and a service has to be declared inside
+            // <application> or Android refuses to start it
+            const string svc = "com.mostafa.scenestudio.VideoService";
+            if (!text.Contains(svc))
+            {
+                const string tag = "    <service android:name=\"" + svc + "\" android:foregroundServiceType=\"dataSync\" android:exported=\"false\" />\n";
+                int close = text.IndexOf("</application>");
+                if (close > 0)
+                {
+                    text = text.Insert(close, tag);
+                    Debug.Log("EXPORT service declared inside </application>");
+                }
+                else
+                {
+                    // Unity's exported manifest can carry a self-closing <application ... />, which has
+                    // no closing tag to insert before
+                    int app = text.IndexOf("<application");
+                    int selfClose = app >= 0 ? text.IndexOf("/>", app) : -1;
+                    if (selfClose > 0)
+                    {
+                        // replace the "/>" itself, otherwise the tag closes twice
+                        text = text.Substring(0, selfClose) + ">\n" + tag + "</application>" + text.Substring(selfClose + 2);
+                        Debug.Log("EXPORT service declared by expanding the self-closing application tag");
+                    }
+                    else Debug.LogError("EXPORT could not find a place for the service tag");
+                }
+            }
             System.IO.File.WriteAllText(manifest, text);
             Debug.Log("EXPORT manifest permissions added: " + add.Replace("\n", " "));
         }
         catch (System.Exception e) { Debug.LogError("EXPORT manifest patch failed: " + e.Message); }
+    }
+
+    // The Java encoder and the foreground service are compiled by the exported Gradle project, so
+    // their sources have to land in it before Gradle runs.
+    static void CopyAndroidJava()
+    {
+        try
+        {
+            var from = "/downloads/unity/editor3d/AndroidJava";
+            var to = "/downloads/unity/apkexport/unityLibrary/src/main/java/com/mostafa/scenestudio";
+            if (!System.IO.Directory.Exists(from)) { Debug.Log("EXPORT no AndroidJava sources"); return; }
+            System.IO.Directory.CreateDirectory(to);
+            int n = 0;
+            foreach (var f in System.IO.Directory.GetFiles(from, "*.java"))
+            {
+                System.IO.File.Copy(f, System.IO.Path.Combine(to, System.IO.Path.GetFileName(f)), true);
+                n++;
+            }
+            Debug.Log("EXPORT java sources copied: " + n);
+        }
+        catch (System.Exception e) { Debug.LogError("EXPORT java copy failed: " + e.Message); }
     }
 
     static void ApplyPlayerSettings()
@@ -165,10 +218,11 @@ public class BuildScript
         PlayerSettings.Android.forceInternetPermission = true;
         PlayerSettings.stripEngineCode = true;
         PlayerSettings.SetManagedStrippingLevel(NamedBuildTarget.Android, ManagedStrippingLevel.Disabled);
-        PlayerSettings.Android.bundleVersionCode = 16;
-        PlayerSettings.bundleVersion = "1.6.2";
+        PlayerSettings.Android.bundleVersionCode = 17;
+        PlayerSettings.bundleVersion = "1.7.0";
         EditorUserBuildSettings.androidCreateSymbols = AndroidCreateSymbols.Disabled;
-        IncludeSkyboxShader();
+        // the panoramic sky shader is loaded from Resources at runtime, so it must not be pinned:
+        // a pin compiles every variant of it, and this box has already lost builds to that
     }
 
     // an HDRI sky is drawn with the built-in panoramic skybox shader; a shader that no material in
