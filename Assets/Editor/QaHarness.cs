@@ -128,6 +128,13 @@ public static class QaHarness
             ObjAnim.LoadKeys(copy, back2.nodes[back2.nodes.Count - 1].anim);
             Vector3 p3; Quaternion r3; Vector3 s3;
             ObjAnim.Sample(copy, 2f, out p3, out r3, out s3);
+            // and it has to leave the app: write a scene GLB and let a parser check it
+            try
+            {
+                var msg = GlbWriter.ExportScene(App.I.nodes, ObjAnim.dur, ObjAnim.fps, "/downloads/scene_anim.glb");
+                Debug.Log("QA scene export | " + msg.Replace("\n", " | "));
+            }
+            catch (System.Exception e2) { Debug.Log("QA scene export THREW " + e2.Message); }
             Debug.Log("QA anim | keys=" + ObjAnim.KeyCount(n) + " mid=" + p2.ToString("F2") + " reloadKeys=" + ObjAnim.KeyCount(copy) + " reloadMid=" + p3.ToString("F2") + " match=" + (Vector3.Distance(p2, p3) < 1e-3f));
         }
         catch (System.Exception e) { Debug.Log("QA anim THREW " + e.Message); }
