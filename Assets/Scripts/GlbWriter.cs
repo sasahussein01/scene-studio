@@ -284,6 +284,11 @@ public static class GlbWriter
         }
 
         var exported = new List<Node>();
+        var images = new List<string>();
+        var textures = new List<string>();
+        var texIndexByPath = new Dictionary<string, int>();
+        int tooBig = 0, missing = 0;
+        const long TexCap = 8L * 1024 * 1024;
         int animated = 0;
         float lastTime = 0f;
         int fpsUse = Mathf.Clamp(fps <= 0 ? 30 : fps, 1, 120);
@@ -327,7 +332,30 @@ public static class GlbWriter
             }
 
             var col = n.color;
-            materials.Add("{\"name\":\"mat" + i + "\",\"pbrMetallicRoughness\":{\"baseColorFactor\":[" + F(col.r) + "," + F(col.g) + "," + F(col.b) + "," + F(col.a) + "],\"metallicFactor\":" + F(n.metallic) + ",\"roughnessFactor\":" + F(1f - n.gloss) + "}}");
+            string texRef = "";
+            if (!string.IsNullOrEmpty(n.tex))
+            {
+                int ti;
+                if (!texIndexByPath.TryGetValue(n.tex, out ti))
+                {
+                    ti = -1;
+                    if (!File.Exists(n.tex)) missing++;
+                    else
+                    {
+                        var tb = File.ReadAllBytes(n.tex);
+                        if (tb.LongLength > TexCap) tooBig++;
+                        else
+                        {
+                            images.Add("{\"bufferView\":" + bin.AddView(tb, 0) + ",\"mimeType\":\"image/png\"}");
+                            textures.Add("{\"sampler\":0,\"source\":" + (images.Count - 1) + "}");
+                            ti = textures.Count - 1;
+                        }
+                    }
+                    texIndexByPath[n.tex] = ti;
+                }
+                if (ti >= 0) texRef = ",\"baseColorTexture\":{\"index\":" + ti + ",\"texCoord\":0}";
+            }
+            materials.Add("{\"name\":\"mat" + i + "\",\"pbrMetallicRoughness\":{\"baseColorFactor\":[" + F(col.r) + "," + F(col.g) + "," + F(col.b) + "," + F(col.a) + "],\"metallicFactor\":" + F(n.metallic) + ",\"roughnessFactor\":" + F(1f - n.gloss) + texRef + "}}");
             meshes.Add("{\"name\":\"mesh" + i + "\",\"primitives\":[{\"attributes\":{\"POSITION\":" + posAcc + ",\"NORMAL\":" + nrmAcc + ",\"TEXCOORD_0\":" + uvAcc + "},\"indices\":" + idxAcc + ",\"material\":" + (materials.Count - 1) + "}]}");
 
             int nodeIdx = nodesJson.Count + 1;   // node 0 is the scene root
@@ -380,13 +408,20 @@ public static class GlbWriter
         foreach (var nj in nodesJson) gltf.Append("," + nj);
         gltf.Append("],\"meshes\":[" + string.Join(",", meshes.ToArray()) + "]");
         gltf.Append(",\"materials\":[" + string.Join(",", materials.ToArray()) + "]");
+        if (textures.Count > 0)
+        {
+            gltf.Append(",\"textures\":[" + string.Join(",", textures.ToArray()) + "]");
+            gltf.Append(",\"images\":[" + string.Join(",", images.ToArray()) + "]");
+            gltf.Append(",\"samplers\":[{\"magFilter\":9729,\"minFilter\":9987,\"wrapS\":10497,\"wrapT\":10497}]");
+        }
         if (channels.Count > 0)
             gltf.Append(",\"animations\":[{\"name\":\"My clip\",\"channels\":[" + string.Join(",", channels.ToArray()) + "],\"samplers\":[" + string.Join(",", samplers.ToArray()) + "]}]");
         gltf.Append(",\"accessors\":[" + string.Join(",", accessors.ToArray()) + "]");
         gltf.Append(",\"bufferViews\":[" + string.Join(",", bin.views.ToArray()) + "]");
         gltf.Append(",\"buffers\":[{\"byteLength\":" + bin.bytes.Count + "}]}");
         Write(path, gltf, bin);
-        return "Exported scene GLB\n" + path + "\nobjects " + exported.Count + ", animated " + animated + ", channels " + channels.Count + ", last key " + lastTime.ToString("0.00") + " s, " + (bin.bytes.Count + gltf.Length) + " bytes";
+        string texNote = textures.Count == 0 ? ", no textures" : (", textures " + textures.Count + (tooBig > 0 ? " (" + tooBig + " over the 8 MB limit, left as flat colour)" : "") + (missing > 0 ? " (" + missing + " file missing)" : ""));
+        return "Exported scene GLB\n" + path + "\nobjects " + exported.Count + ", animated " + animated + ", channels " + channels.Count + ", last key " + lastTime.ToString("0.00") + " s" + texNote + ", " + (bin.bytes.Count + gltf.Length) + " bytes";
     }
 
     static void Write(string path, StringBuilder gltf, Bin bin)
