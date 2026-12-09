@@ -183,6 +183,79 @@ public static class IconGen
         Line(px, cx - hw, cy + hh, cx - hw, cy - hh, c);
     }
 
+            // these thirteen names were requested by the UI but had no drawing, so their sprites
+            // came out fully transparent: an invisible left rail, invisible Add/Segments/Rigging
+            // icons and invisible shape cards. Every one below is drawn here now.
+            case "mode_object":
+                Iso(px, 48, 48, 27, 16, c);
+                break;
+            case "mode_face":
+                Iso(px, 48, 44, 27, 16, c);
+                Dot(px, 48, 56, 5, c);
+                break;
+            case "mode_edge":
+                Line(px, 30, 30, 66, 66, c);
+                Dot(px, 30, 30, 6, c);
+                Dot(px, 66, 66, 6, c);
+                break;
+            case "mode_vertex":
+                Dot(px, 48, 48, 7, c);
+                Line(px, 48, 24, 48, 34, c);
+                Line(px, 48, 62, 48, 72, c);
+                Line(px, 24, 48, 34, 48, c);
+                Line(px, 62, 48, 72, 48, c);
+                break;
+            case "segments":
+                Line(px, 26, 30, 70, 30, c);
+                Line(px, 26, 48, 70, 48, c);
+                Line(px, 26, 66, 70, 66, c);
+                Line(px, 34, 22, 34, 74, c);
+                Line(px, 52, 22, 52, 74, c);
+                Line(px, 66, 22, 66, 74, c);
+                break;
+            case "rigging":
+                Dot(px, 32, 32, 7, c);
+                Dot(px, 64, 64, 7, c);
+                Line(px, 36, 36, 60, 60, c);
+                break;
+            case "pencil":
+                Line(px, 30, 66, 58, 38, c);
+                Line(px, 58, 38, 66, 30, c);
+                Line(px, 30, 66, 38, 58, c);
+                Line(px, 34, 62, 42, 70, c);
+                break;
+            case "search":
+                Ellipse(px, 44, 52, 18, 18, c);
+                Line(px, 57, 39, 70, 26, c);
+                break;
+            case "import":
+                Line(px, 48, 26, 48, 54, c);
+                Line(px, 38, 44, 48, 56, c);
+                Line(px, 58, 44, 48, 56, c);
+                Line(px, 28, 58, 28, 70, c);
+                Line(px, 68, 58, 68, 70, c);
+                Line(px, 28, 70, 68, 70, c);
+                break;
+            case "clock":
+                Ellipse(px, 48, 48, 24, 24, c);
+                Line(px, 48, 48, 48, 32, c);
+                Line(px, 48, 48, 60, 54, c);
+                break;
+            case "sparkle":
+                Line(px, 48, 22, 48, 74, c);
+                Line(px, 22, 48, 74, 48, c);
+                Line(px, 34, 34, 62, 62, c);
+                Line(px, 62, 34, 34, 62, c);
+                break;
+            case "shape_cube":
+                Iso(px, 48, 48, 30, 18, c);
+                break;
+            case "shape_pyramid":
+                Line(px, 48, 26, 26, 62, c);
+                Line(px, 48, 26, 70, 62, c);
+                Line(px, 26, 62, 70, 62, c);
+                Line(px, 48, 26, 48, 62, c);
+                break;
     static void Iso(Color[] px, int cx, int cy, int hw, int hh, Color c)
     {
         // isometric cube: top diamond + left/right faces
@@ -195,6 +268,18 @@ public static class IconGen
         Line(px, cx, cy + hh, cx, cy + hh + 26, c);
         Line(px, cx - hw, cy + 26, cx, cy + hh + 26, c);
         Line(px, cx + hw, cy + 26, cx, cy + hh + 26, c);
+    }
+
+    static void Dot(Color[] px, int cx, int cy, int r, Color c)
+    {
+        for (int y = -r; y <= r; y++)
+            for (int x = -r; x <= r; x++)
+            {
+                if (x * x + y * y > r * r) continue;
+                int px2 = cx + x, py2 = cy + y;
+                if (px2 < 0 || py2 < 0 || px2 >= N || py2 >= N) continue;
+                px[py2 * N + px2] = c;
+            }
     }
 
     static void Ellipse(Color[] px, int cx, int cy, int rx, int ry, Color c)
