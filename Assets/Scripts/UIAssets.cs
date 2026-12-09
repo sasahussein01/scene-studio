@@ -349,8 +349,18 @@ public partial class UI
         Toast("Downloading " + a.name + "...");
         using (var req = UnityWebRequest.Get(a.url))
         {
-            yield return req.SendWebRequest();
-            if (req.result != UnityWebRequest.Result.Success) { Toast("Download failed (" + req.responseCode + ")"); yield break; }
+            // a download that shows nothing until it lands reads as a hang on a slow connection,
+            // so the status line reports percent and megabytes as they arrive
+            var op = req.SendWebRequest();
+            while (!op.isDone)
+            {
+                float p = req.downloadProgress;
+                if (p < 0f) AssetState("Downloading " + a.name + " - waiting for the server", false);
+                else AssetState("Downloading " + a.name + " - " + Mathf.RoundToInt(p * 100f) + "% of " +
+                    AssetCache.Size(a.size > 0 ? a.size : (long)req.downloadedBytes), false);
+                yield return null;
+            }
+            if (req.result != UnityWebRequest.Result.Success) { AssetState("Download of " + a.name + " failed: HTTP " + req.responseCode + " " + req.error, true); Toast("Download failed (" + req.responseCode + ")"); yield break; }
             File.WriteAllBytes(AssetCache.File_(kind, a.id), req.downloadHandler.data);
         }
         Toast("Downloaded " + a.name + " (" + AssetCache.Size(a.size) + ")");
