@@ -67,7 +67,7 @@ public static class QaHarness
         // back as a fully transparent sprite, which is an invisible button on screen.
         string[] iconNames = { "move","rotate","scale","material","segments","copy","hide","delete","group","pivot","rigging","export",
             "mode_object","mode_face","mode_edge","mode_vertex","pencil","search","import","clock","sparkle","shape_cube","shape_pyramid",
-            "shape_sphere","shape_cylinder","shape_plane","shape_torus","chevron","home","menu","undo","redo","refresh","gear","plus" };
+            "shape_sphere","shape_cylinder","shape_plane","shape_torus","camera","chevron","home","menu","undo","redo","refresh","gear","plus" };
         int blank = 0;
         foreach (var nm in iconNames)
         {
@@ -142,6 +142,20 @@ public static class QaHarness
                 Debug.Log("QA scene export | " + msg.Replace("\n", " | "));
             }
             catch (System.Exception e2) { Debug.Log("QA scene export THREW " + e2.Message); }
+            // camera keys have to sit on the same clock as the object keys
+            try
+            {
+                CamTrack.time = 2f;
+                CamTrack.Insert(2f, new Vector3(0f, 3f, -6f), new Vector3(20f, 0f, 0f), 55f, 1);
+                CamTrack.time = 2f;
+                Debug.Log("QA cam | keys=" + CamTrack.Count + " sharedTime=" + Mathf.Approximately(CamTrack.time, ObjAnim.time)
+                    + " dur=" + CamTrack.dur + " fps=" + CamTrack.fps);
+                var uiObj = UnityEngine.Object.FindObjectOfType<UI>();
+                var mi = typeof(UI).GetMethod("ToggleCamSheet");
+                if (uiObj != null && mi != null) mi.Invoke(uiObj, null);
+                Debug.Log("QA cam sheet toggled: " + (uiObj != null && mi != null));
+            }
+            catch (System.Exception e4) { Debug.Log("QA cam THREW " + e4.Message); }
             Debug.Log("QA anim | keys=" + ObjAnim.KeyCount(n) + " mid=" + p2.ToString("F2") + " reloadKeys=" + ObjAnim.KeyCount(copy) + " reloadMid=" + p3.ToString("F2") + " match=" + (Vector3.Distance(p2, p3) < 1e-3f));
         }
         catch (System.Exception e) { Debug.Log("QA anim THREW " + e.Message); }
