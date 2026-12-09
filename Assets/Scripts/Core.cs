@@ -9,6 +9,7 @@ public class Node : MonoBehaviour
     public string kind = "cube";
     public Color color = new Color(0.62f, 0.66f, 0.72f);
     public string tex;
+    public string anim;     // object keys as JSON, so a project keeps its animation
     public bool hidden;
     public int group = -1;
     public int segs = 1;
@@ -18,6 +19,7 @@ public class Node : MonoBehaviour
     public float gloss = 0.45f;
     public int cull;        // 0 back faces culled, 2 both faces drawn
     public string src;      // GLB this model came from, so a project can rebuild it
+    public List<ObjKey> keys;   // object animation keys, empty until he sets one
 }
 
 [Serializable]
@@ -37,6 +39,7 @@ public class NodeData
     public int segs;
     public string src;      // imported models: path of the GLB to rebuild from
     public string rig;      // imported models: authored keys as JSON (see RigView.RigData)
+    public string anim;     // object animation keys as JSON (see ObjAnim)
 }
 
 [Serializable]
@@ -108,6 +111,7 @@ public class App : MonoBehaviour
 
         world = new GameObject("Scene").transform;
         gizmoRoot = new GameObject("Gizmos").transform;
+        gameObject.AddComponent<ObjAnimTick>();
         CamPathDraw.Create(world);
         BuildGrid();
         BuildBackdrop();
@@ -685,6 +689,7 @@ public class App : MonoBehaviour
             nd.segs = n.segs;
             nd.src = n.src;
             nd.metallic = n.metallic; nd.gloss = n.gloss; nd.cull = n.cull;
+            nd.anim = ObjAnim.SaveKeys(n);
             var rv = n.GetComponent<RigView>();
             if (rv != null) nd.rig = JsonUtility.ToJson(rv.SaveKeys());
             d.nodes.Add(nd);
@@ -721,6 +726,7 @@ public class App : MonoBehaviour
             n.group = nd.group;
             n.metallic = nd.metallic; n.gloss = nd.gloss > 0f ? nd.gloss : 0.45f; n.cull = nd.cull;
             ApplyMat(n);
+            ObjAnim.LoadKeys(n, nd.anim);
             n.gameObject.SetActive(!nd.hidden);
         }
         CamTrack.Load(d);
