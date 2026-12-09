@@ -131,6 +131,13 @@ public static class QaHarness
             // and it has to leave the app: write a scene GLB and let a parser check it
             try
             {
+                var tp = TexLib.SaveToDisk("Bricks");
+                if (App.I.nodes.Count > 2) App.I.nodes[2].SetTexture(tp);
+                Debug.Log("QA scene tex applied | " + tp + " | " + (App.I.nodes.Count > 2 ? App.I.nodes[2].tex : "no node"));
+            }
+            catch (System.Exception e3) { Debug.Log("QA scene tex THREW " + e3.Message); }
+            try
+            {
                 var msg = GlbWriter.ExportScene(App.I.nodes, ObjAnim.dur, ObjAnim.fps, "/downloads/scene_anim.glb");
                 Debug.Log("QA scene export | " + msg.Replace("\n", " | "));
             }
