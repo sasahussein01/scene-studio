@@ -884,13 +884,13 @@ public partial class UI : MonoBehaviour
         txt.alignment = TextAnchor.MiddleLeft; txt.supportRichText = false;
         var phGo = Rect(field.transform, "Placeholder", new Vector2(30f, 0f), new Vector2(680f, 44f));
         var ph = phGo.gameObject.AddComponent<Text>();
-        ph.font = font; ph.fontSize = 20; ph.color = Dim; ph.text = "Search for 3D models";
+        ph.font = font; ph.fontSize = 20; ph.color = Dim; ph.text = "Search shapes";
         ph.alignment = TextAnchor.MiddleLeft;
         searchField.textComponent = txt;
         searchField.placeholder = ph;
         searchField.onValueChanged.AddListener(FilterShapes);
 
-        Label(img.transform, "\u2713", 38, Ink, new Vector2(758f, 317f), new Vector2(70f, 54f));
+        // the tick that sat here did nothing; the sheet closes with the back chevron
 
         Label(img.transform, "Shapes", 21, TextDim, new Vector2(-562f, 199f), new Vector2(300f, 30f), TextAnchor.MiddleLeft);
         string[] kinds = { "shape_cube", "shape_sphere", "shape_cylinder", "shape_plane", "shape_pyramid", "shape_torus" };
