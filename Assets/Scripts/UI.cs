@@ -908,29 +908,31 @@ public partial class UI : MonoBehaviour
         }
 
         Label(img.transform, "Custom", 21, TextDim, new Vector2(-562f, -112f), new Vector2(300f, 30f), TextAnchor.MiddleLeft);
-        var c1 = RoundPanel(img.transform, new Vector2(-604f, -253f), new Vector2(216f, 213f), Panel2, 16);
-        var cb1 = c1.gameObject.AddComponent<Button>();
-        cb1.onClick.AddListener(() => { SheetSet(shapeSheet, false); NewProject(null); });
-        Glyph(c1.transform, "shape_cube", new Vector2(0f, 21f), 61f, Ink);
-        Label(c1.transform, "Create", 21, Ink, new Vector2(0f, -35f), new Vector2(200f, 30f));
+        Label(img.transform, "or bring your own", 15, Dim, new Vector2(-330f, -112f), new Vector2(360f, 26f), TextAnchor.MiddleLeft);
 
-        var c2 = RoundPanel(img.transform, new Vector2(-361f, -253f), new Vector2(216f, 213f), Panel2, 16);
-        var cb2 = c2.gameObject.AddComponent<Button>();
-        cb2.onClick.AddListener(() => { SheetSet(shapeSheet, false); OpenFileSheet("glb"); });
-        Glyph(c2.transform, "import", new Vector2(0f, 21f), 52f, Ink);
-
-        var c3 = RoundPanel(img.transform, new Vector2(-118f, -253f), new Vector2(216f, 213f), Panel2, 16);
-        var cb3 = c3.gameObject.AddComponent<Button>();
-        cb3.onClick.AddListener(() => { SheetSet(shapeSheet, false); OpenAssets(1); });
-        Glyph(c3.transform, "shape_pyramid", new Vector2(0f, 21f), 61f, Ink);
-        Label(c3.transform, "Models", 21, Ink, new Vector2(0f, -35f), new Vector2(200f, 30f));
-        Label(c2.transform, "Import", 21, Ink, new Vector2(0f, -35f), new Vector2(200f, 30f));
-
-        var c4 = RoundPanel(img.transform, new Vector2(125f, -253f), new Vector2(216f, 213f), Panel2, 16);
-        var cb4 = c4.gameObject.AddComponent<Button>();
-        cb4.onClick.AddListener(() => { SheetSet(shapeSheet, false); ImportSample("Fox"); });
-        Glyph(c4.transform, "rigging", new Vector2(0f, 21f), 56f, Ink);
-        Label(c4.transform, "Fox (rigged)", 21, Ink, new Vector2(0f, -35f), new Vector2(210f, 30f));
+        // four cards, each with a title and a line that says what it takes, so nothing here needs
+        // guessing. This row is the first thing he touches.
+        string[] cTitles = { "Import a model", "Model library", "Rigged sample", "New scene" };
+        string[] cSubs = { "GLB or GLTF from this phone", "Ready-made models, some rigged", "A fox with clips, to try bones", "Start empty" };
+        string[] cIcons = { "import", "shape_sphere", "rigging", "cube" };
+        System.Action[] cActs =
+        {
+            () => { SheetSet(shapeSheet, false); OpenFileSheet("glb"); },
+            () => { SheetSet(shapeSheet, false); OpenAssets(1); },
+            () => { SheetSet(shapeSheet, false); ImportSample("Fox"); },
+            () => { SheetSet(shapeSheet, false); NewProject(null); }
+        };
+        for (int i = 0; i < cTitles.Length; i++)
+        {
+            var act = cActs[i];
+            var card = RoundPanel(img.transform, new Vector2(-604f + i * 243f, -253f), new Vector2(216f, 213f), Panel2, 16);
+            var cb = card.gameObject.AddComponent<Button>();
+            cb.targetGraphic = card;
+            Glyph(card.transform, cIcons[i], new Vector2(0f, 34f), 56f, Ink);
+            Label(card.transform, cTitles[i], 20, Ink, new Vector2(0f, -34f), new Vector2(204f, 28f));
+            Label(card.transform, cSubs[i], 13, Dim, new Vector2(0f, -66f), new Vector2(200f, 34f));
+            cb.onClick.AddListener(() => act());
+        }
 
         shapeSheet.SetActive(false);
     }
