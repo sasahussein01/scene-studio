@@ -101,7 +101,9 @@ public class App : MonoBehaviour
         cam.fieldOfView = 45f;
         cam.nearClipPlane = 0.05f;
         cam.farClipPlane = 600f;
+        cam.allowHDR = true;                  // the look pass needs values above 1 to work with
         camGo.AddComponent<AudioListener>();
+        camGo.AddComponent<RenderFX>();
 
         var l = new GameObject("Sun").AddComponent<Light>();
         l.type = LightType.Directional;
