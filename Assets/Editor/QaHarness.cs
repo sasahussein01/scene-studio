@@ -344,6 +344,23 @@ public static class QaHarness
             for (int i = 0; i < al.Parts; i++) if (al.Part(i) != null && al.Part(i).shadows != LightShadows.None) shadowed++;
             Debug.Log("QA area light | parts=" + al.Parts + " shadowed=" + shadowed + " range=" + al.Part(0).range
                 + " intensityEach=" + al.Part(0).intensity.ToString("0.00"));
+            // an area light has to survive a save and a reload, like the camera keys do
+            var keep = AreaLight.Add(new Vector3(1.5f, 4f, -2f), 35f);
+            keep.SetSize(3.2f, 1.6f);
+            keep.grid = 2; keep.Build();
+            var snap = App.I.Snapshot();
+            int savedCount = snap.areaLights != null ? snap.areaLights.Count : -1;
+            AreaLight.LoadAll(new ProjectData());
+            int afterClear = AreaLight.All.Count;
+            AreaLight.LoadAll(snap);
+            var back = AreaLight.All.Count > 0 ? AreaLight.All[AreaLight.All.Count - 1] : null;
+            Debug.Log("QA area light save | saved=" + savedCount + " afterClear=" + afterClear
+                + " reloaded=" + AreaLight.All.Count
+                + " pos=" + (back != null ? back.transform.position.ToString() : "none")
+                + " size=" + (back != null ? back.width.ToString("0.0") + "x" + back.height.ToString("0.0") : "none")
+                + " parts=" + (back != null ? back.Parts : 0)
+                + " match=" + (back != null && Mathf.Abs(back.width - 3.2f) < 0.01f && Vector3.Distance(back.transform.position, new Vector3(1.5f, 4f, -2f)) < 0.01f));
+            AreaLight.LoadAll(new ProjectData());
             UnityEngine.Object.DestroyImmediate(al.gameObject);
         }
         catch (System.Exception e7) { Debug.Log("QA look THREW " + e7.Message); }
