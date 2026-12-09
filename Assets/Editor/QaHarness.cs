@@ -110,6 +110,28 @@ public static class QaHarness
         }
         catch (System.Exception e) { Debug.Log("QA texture THREW " + e.Message); }
 
+        // object animation: two keys, sample the middle, then a project round-trip
+        try
+        {
+            var n = App.I.nodes[App.I.nodes.Count - 1];
+            ObjAnim.dur = 4f;
+            n.transform.position = new Vector3(-2f, 0f, 0f);
+            ObjAnim.SetKey(n, 0f);
+            n.transform.position = new Vector3(2f, 1f, 0f);
+            ObjAnim.SetKey(n, 4f);
+            Vector3 p2; Quaternion r2; Vector3 s2;
+            ObjAnim.Sample(n, 2f, out p2, out r2, out s2);
+            var snap2 = App.I.Snapshot();
+            var json2 = JsonUtility.ToJson(snap2);
+            var back2 = JsonUtility.FromJson<ProjectData>(json2);
+            var copy = new GameObject("copy").AddComponent<Node>();
+            ObjAnim.LoadKeys(copy, back2.nodes[back2.nodes.Count - 1].anim);
+            Vector3 p3; Quaternion r3; Vector3 s3;
+            ObjAnim.Sample(copy, 2f, out p3, out r3, out s3);
+            Debug.Log("QA anim | keys=" + ObjAnim.KeyCount(n) + " mid=" + p2.ToString("F2") + " reloadKeys=" + ObjAnim.KeyCount(copy) + " reloadMid=" + p3.ToString("F2") + " match=" + (Vector3.Distance(p2, p3) < 1e-3f));
+        }
+        catch (System.Exception e) { Debug.Log("QA anim THREW " + e.Message); }
+
         // undo / redo, which are separate icon buttons
         try { Priv(ui, "Undo"); Debug.Log("QA Undo | toast=\"" + ToastNow() + "\""); }
         catch (Exception e) { Debug.Log("QA Undo | THREW " + e.Message); }
