@@ -11,6 +11,50 @@ using UnityEngine.UI;
 // silently, so a working button looks dead.
 public static class QaHarness
 {
+    // Penumbra width at the shadow edge. Finds the darkest pixel of the shadow on a difference
+    // image (frame with the light on minus the same frame with it off) and walks out from it on
+    // that row until the shadow is gone: a point light gives a short walk, a spread emitter a long one.
+    static float[] Frame(Camera cam)
+    {
+        int w = 320, h = 180;
+        var rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32);
+        cam.targetTexture = rt;
+        cam.Render();
+        cam.targetTexture = null;
+        var t = new Texture2D(w, h, TextureFormat.RGBA32, false);
+        RenderTexture.active = rt;
+        t.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+        t.Apply();
+        RenderTexture.active = null;
+        var px = t.GetPixels();
+        var g = new float[w * h];
+        for (int i = 0; i < g.Length; i++) g[i] = px[i].grayscale;
+        UnityEngine.Object.DestroyImmediate(t);
+        rt.Release();
+        return g;
+    }
+
+    // Penumbra, measured on the gain image: frame with the emitter on minus the same frame with it
+    // off. Pixels whose gain lands between 20% and 80% of the peak are the partly lit ones, which is
+    // what a soft edge is made of. A single point light leaves a thin line of them; a spread emitter
+    // leaves a wide band.
+    static float Penumbra(float[] lit, float[] off, out float depth)
+    {
+        depth = 0f;
+        var g = new float[lit.Length];
+        float peak = 0f;
+        for (int i = 0; i < g.Length; i++) { g[i] = lit[i] - off[i]; if (g[i] > peak) peak = g[i]; }
+        if (peak < 0.02f) return 0f;
+        depth = peak;
+        int n = 0;
+        for (int i = 0; i < g.Length; i++)
+        {
+            float f = g[i] / peak;
+            if (f > 0.2f && f < 0.8f) n++;
+        }
+        return n;
+    }
+
     static object Priv(object o, string m, params object[] args)
     {
         var mi = o.GetType().GetMethod(m, BindingFlags.NonPublic | BindingFlags.Instance);
@@ -224,6 +268,97 @@ public static class QaHarness
         catch (Exception e) { Debug.Log("QA Undo | THREW " + e.Message); }
         try { Priv(ui, "Redo"); Debug.Log("QA Redo | toast=\"" + ToastNow() + "\""); }
         catch (Exception e) { Debug.Log("QA Redo | THREW " + e.Message); }
+
+        // soft shadows and the area light: the penumbra is measured on a real render
+        try
+        {
+            Look.Apply();
+            Debug.Log("QA look | " + Look.Describe());
+            var plane = GameObject.CreatePrimitive(PrimitiveType.Plane);
+            plane.name = "QA_Plane";
+            plane.transform.position = new Vector3(0f, 0.001f, 0f);
+            plane.transform.localScale = new Vector3(2f, 1f, 2f);
+            var box = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            box.name = "QA_Box";
+            box.transform.position = new Vector3(0f, 1.4f, 0f);
+            var cam = App.I.cam;
+            var sp = cam.transform.position; var sr = cam.transform.rotation; var sf = cam.fieldOfView;
+            cam.transform.position = new Vector3(0f, 7f, -6f);
+            cam.transform.LookAt(new Vector3(0f, 0f, 0.4f));
+            var sun = Look.Sun;
+            var sunShadows = sun != null ? sun.shadows : LightShadows.None;
+            if (sun != null) sun.shadows = LightShadows.None;
+            float[] lit = Frame(cam);
+            if (sun != null) sun.shadows = LightShadows.Hard;
+            Look.shadowSoftness = 0f; Look.Apply();
+            if (sun != null) sun.shadowRadius = 0f;
+            float[] hardImg = Frame(cam);
+            if (sun != null) sun.shadows = LightShadows.Soft;
+            Look.softShadows = true; Look.shadowSoftness = 0.6f; Look.Apply();
+            float[] softImg = Frame(cam);
+            float hardDepth, softDepth;
+            float hardPx = Penumbra(lit, hardImg, out hardDepth);
+            float softPx = Penumbra(lit, softImg, out softDepth);
+            Debug.Log("QA sun shadow | edge=" + hardPx.ToString("0") + "px depth=" + hardDepth.ToString("0.00"));
+            // the sun's radius is a no-op on built-in, so the area light has to be the soft lever:
+            // one point light over the box against a 3x3 grid over the same rectangle
+            if (sun != null) sun.shadows = LightShadows.None;
+            QualitySettings.shadowResolution = ShadowResolution.Low;
+            // isolate the emitter: the sky and ambient would otherwise wash the shadow out
+            var ambMode = RenderSettings.ambientMode;
+            var amb = RenderSettings.ambientLight;
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.02f, 0.02f, 0.02f);
+            var one = AreaLight.Add(new Vector3(0f, 3.6f, 0f), 0f);
+            one.SetSize(3f, 1.8f);
+            one.grid = 1; one.Build();
+            one.gameObject.SetActive(false);
+            float[] offImg = Frame(cam);          // the reference: same scene, emitter off
+            one.gameObject.SetActive(true);
+            float[] onOne = Frame(cam);           // one shadowed point light over the rectangle
+            one.grid = 2; one.Build();            // 2x2: the cheap setting the phone gets
+            float[] onFour = Frame(cam);
+            float dOne, dFour;
+            float pxOne = Penumbra(onOne, offImg, out dOne);
+            float pxFour = Penumbra(onFour, offImg, out dFour);
+            float meanOff = 0f; for (int i = 0; i < offImg.Length; i++) meanOff += offImg[i];
+            meanOff /= offImg.Length;
+            float meanOn = 0f; for (int i = 0; i < onFour.Length; i++) meanOn += onFour[i];
+            meanOn /= onFour.Length;
+            Debug.Log("QA area light frame | meanOff=" + meanOff.ToString("0.0000") + " meanOn=" + meanOn.ToString("0.0000")
+                + " part0pos=" + one.Part(0).transform.position + " intensity=" + one.Part(0).intensity.ToString("0.00")
+                + " shadow=" + one.Part(0).shadows + " pixelLights=" + QualitySettings.pixelLightCount);
+            Debug.Log("QA area light shadow | 1 emitter=" + pxOne.ToString("0") + "px(depth " + dOne.ToString("0.00") + ")"
+                + " 2x2=" + pxFour.ToString("0") + "px(depth " + dFour.ToString("0.00") + ") softer=" + (pxFour > pxOne));
+            UnityEngine.Object.DestroyImmediate(one.gameObject);
+            QualitySettings.shadowResolution = ShadowResolution.Medium;
+            RenderSettings.ambientMode = ambMode;
+            RenderSettings.ambientLight = amb;
+            Look.shadowSoftness = 0.35f; Look.softShadows = true; Look.Apply();
+            if (sun != null) sun.shadows = sunShadows;
+            cam.transform.position = sp; cam.transform.rotation = sr; cam.fieldOfView = sf;
+            UnityEngine.Object.DestroyImmediate(plane);
+            UnityEngine.Object.DestroyImmediate(box);
+            var al = AreaLight.Add(new Vector3(2.5f, 3.5f, 1.5f), 0f);
+            int shadowed = 0;
+            for (int i = 0; i < al.Parts; i++) if (al.Part(i) != null && al.Part(i).shadows != LightShadows.None) shadowed++;
+            Debug.Log("QA area light | parts=" + al.Parts + " shadowed=" + shadowed + " range=" + al.Part(0).range
+                + " intensityEach=" + al.Part(0).intensity.ToString("0.00"));
+            UnityEngine.Object.DestroyImmediate(al.gameObject);
+        }
+        catch (System.Exception e7) { Debug.Log("QA look THREW " + e7.Message); }
+
+        // a second Export tap while the first is writing has to be refused, not thrown
+        try
+        {
+            var ui2 = UnityEngine.Object.FindObjectOfType<UI>();
+            var eg = typeof(UI).GetMethod("ExportGlb", BindingFlags.NonPublic | BindingFlags.Instance);
+            eg.Invoke(ui2, null);
+            eg.Invoke(ui2, null);
+            string second = ToastNow();
+            Debug.Log("QA double export | second tap says=\"" + second + "\" refused=" + (second.Contains("already running")));
+        }
+        catch (System.Exception e8) { Debug.Log("QA double export THREW " + e8.Message); }
 
         Debug.Log("QA objects after the walk: " + App.I.nodes.Count);
         Debug.Log("QA done");
