@@ -54,6 +54,40 @@ public class AreaLight : MonoBehaviour
     LineRenderer frame;
 
     public static AreaLight Current;
+    public static readonly List<AreaLight> All = new List<AreaLight>();
+
+    // area lights are scene furniture, not objects, so they travel in the project file on their own
+    public static void SaveAll(ProjectData d)
+    {
+        d.areaLights = new List<AreaLightData>();
+        foreach (var a in All)
+        {
+            if (a == null) continue;
+            d.areaLights.Add(new AreaLightData
+            {
+                p = new[] { a.transform.position.x, a.transform.position.y, a.transform.position.z },
+                yaw = a.transform.eulerAngles.y,
+                w = a.width, h = a.height, intensity = a.intensity, range = a.range, grid = a.grid,
+                col = new[] { a.colour.r, a.colour.g, a.colour.b, a.colour.a }
+            });
+        }
+    }
+
+    public static void LoadAll(ProjectData d)
+    {
+        foreach (var a in All) if (a != null) DestroyImmediate(a.gameObject);
+        All.Clear();
+        Current = null;
+        if (d.areaLights == null) return;
+        foreach (var ad in d.areaLights)
+        {
+            var a = Add(new Vector3(ad.p[0], ad.p[1], ad.p[2]), ad.yaw);
+            a.width = ad.w; a.height = ad.h; a.intensity = ad.intensity; a.range = ad.range;
+            a.grid = Mathf.Clamp(ad.grid, 1, 3);
+            if (ad.col != null && ad.col.Length == 4) a.colour = new Color(ad.col[0], ad.col[1], ad.col[2], ad.col[3]);
+            a.Build();
+        }
+    }
     public int Parts { get { return parts.Count; } }
     public Light Part(int i) { return i >= 0 && i < parts.Count ? parts[i] : null; }
 
@@ -66,8 +100,11 @@ public class AreaLight : MonoBehaviour
         var a = go.AddComponent<AreaLight>();
         a.Build();
         Current = a;
+        if (!All.Contains(a)) All.Add(a);
         return a;
     }
+
+    void OnDestroy() { All.Remove(this); if (Current == this) Current = null; }
 
     public void SetSize(float w, float h)
     {
