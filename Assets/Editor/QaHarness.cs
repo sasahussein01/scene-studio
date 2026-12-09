@@ -93,6 +93,23 @@ public static class QaHarness
         App.I.Select(null);
         foreach (var t in tools) Debug.Log("QA " + t + " | " + Press(t));
 
+        // textures: the library must build a real texture, save it, and land on the material
+        try
+        {
+            App.I.Add("cube", Vector3.zero);   // the toolbar walk hid the first one, so start clean
+            UI.I.OpenTexSheet();
+            var path = TexLib.SaveToDisk("Bricks");
+            var mi = typeof(UI).GetMethod("ApplyTexPath", BindingFlags.NonPublic | BindingFlags.Instance);
+            mi.Invoke(UI.I, new object[] { path, "Bricks" });
+            var n = App.I.selected;
+            Debug.Log("QA texture | toast=\"" + ToastNow() + "\" file=" + System.IO.File.Exists(path) +
+                " node.tex=" + (n != null && !string.IsNullOrEmpty(n.tex)) +
+                " materialTexture=" + (n != null && n.mat != null && n.mat.mainTexture != null) +
+                " texSize=" + (n != null && n.mat != null && n.mat.mainTexture != null ? n.mat.mainTexture.width + "x" + n.mat.mainTexture.height : "none"));
+            Debug.Log("QA texture library built: " + TexLib.Names.Length + " patterns");
+        }
+        catch (System.Exception e) { Debug.Log("QA texture THREW " + e.Message); }
+
         // undo / redo, which are separate icon buttons
         try { Priv(ui, "Undo"); Debug.Log("QA Undo | toast=\"" + ToastNow() + "\""); }
         catch (Exception e) { Debug.Log("QA Undo | THREW " + e.Message); }
