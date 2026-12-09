@@ -168,6 +168,27 @@ public class BuildScript
         PlayerSettings.Android.bundleVersionCode = 16;
         PlayerSettings.bundleVersion = "1.6.2";
         EditorUserBuildSettings.androidCreateSymbols = AndroidCreateSymbols.Disabled;
+        IncludeSkyboxShader();
+    }
+
+    // an HDRI sky is drawn with the built-in panoramic skybox shader; a shader that no material in
+    // the build references is stripped, so it has to be named here or the sky comes out pink
+    static void IncludeSkyboxShader()
+    {
+        var sh = Shader.Find("Skybox/Panoramic");
+        if (sh == null) { Debug.Log("BUILD skybox shader not found in this editor"); return; }
+        var objs = AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/GraphicsSettings.asset");
+        if (objs == null || objs.Length == 0) return;
+        var so = new SerializedObject(objs[0]);
+        var arr = so.FindProperty("m_AlwaysIncludedShaders");
+        if (arr == null) return;
+        for (int i = 0; i < arr.arraySize; i++)
+            if (arr.GetArrayElementAtIndex(i).objectReferenceValue == sh) return;
+        arr.InsertArrayElementAtIndex(arr.arraySize);
+        arr.GetArrayElementAtIndex(arr.arraySize - 1).objectReferenceValue = sh;
+        so.ApplyModifiedProperties();
+        AssetDatabase.SaveAssets();
+        Debug.Log("BUILD pinned " + sh.name + " for the sky, always-included now " + arr.arraySize);
     }
 
     public static void ExportAndroidProjectUnpinned()
