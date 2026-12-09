@@ -43,6 +43,16 @@ public class NodeData
 }
 
 [Serializable]
+public class AreaLightData
+{
+    public float[] p = new float[3];
+    public float yaw;
+    public float w = 2f, h = 1.2f, intensity = 8f, range = 14f;
+    public int grid = 2;
+    public float[] col = new float[] { 1f, 0.97f, 0.92f, 1f };
+}
+
+[Serializable]
 public class ProjectData
 {
     public string name;
@@ -51,6 +61,7 @@ public class ProjectData
     public List<CamKeyData> camKeys = new List<CamKeyData>();
     public float camDur = 6f;
     public int camFps = 30;
+    public List<AreaLightData> areaLights = new List<AreaLightData>();
 }
 
 public class App : MonoBehaviour
@@ -700,6 +711,7 @@ public class App : MonoBehaviour
             d.nodes.Add(nd);
         }
         CamTrack.Save(d);
+        AreaLight.SaveAll(d);
         return d;
     }
 
@@ -707,6 +719,7 @@ public class App : MonoBehaviour
     {
         foreach (var n in nodes) if (n != null) Destroy(n.gameObject);
         nodes.Clear();
+        AreaLight.LoadAll(new ProjectData());   // a new project starts with no emitters either
         Select(null);
     }
 
@@ -735,6 +748,7 @@ public class App : MonoBehaviour
             n.gameObject.SetActive(!nd.hidden);
         }
         CamTrack.Load(d);
+        AreaLight.LoadAll(d);
         Select(null);
     }
 
