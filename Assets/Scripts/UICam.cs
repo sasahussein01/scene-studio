@@ -10,6 +10,11 @@ public partial class UI
     Text camInfo, camEaseLbl, camPrevLbl;
     bool camSetting;
 
+    GameObject lookSheet;
+    RenderFX lookFx;
+    Slider lookExp, lookPunch, lookSat, lookVig, lookSoft;
+    Text lookShadowLbl;
+
     void BuildCamSheet()
     {
         var img = RoundPanel(editorPage.transform, new Vector2(100f, -180f), new Vector2(1400f, 150f), new Color(0.122f, 0.122f, 0.122f, 0.96f), 18);
@@ -60,7 +65,8 @@ public partial class UI
             RefreshCamPanel();
             Toast("Camera move cleared");
         }, 20, null, 13);
-        camInfo = Label(c, "", 20, TextDim, new Vector2(440f, 42f), new Vector2(460f, 30f), TextAnchor.MiddleRight);
+        Btn(c, "Look", new Vector2(650f, 42f), new Vector2(90f, 52f), Panel3, ToggleLookSheet, 20, null, 13);
+        camInfo = Label(c, "", 20, TextDim, new Vector2(450f, 42f), new Vector2(300f, 30f), TextAnchor.MiddleRight);
         camSlider = Slider(c, new Vector2(0f, -42f), new Vector2(1320f, 34f), 0f, 1f, 0f, v =>
         {
             if (camSetting) return;
@@ -70,6 +76,94 @@ public partial class UI
             RefreshCamPanel();
         });
         camSheet.SetActive(false);
+    }
+
+    // Lighting and look controls: the sun's shadow softness, and the area light that gives a
+    // rectangle of light with a real penumbra instead of one hard cone.
+    void BuildLookSheet()
+    {
+        var img = RoundPanel(editorPage.transform, new Vector2(0f, -20f), new Vector2(1000f, 430f), new Color(0.11f, 0.11f, 0.11f, 0.98f), 18);
+        lookSheet = img.gameObject;
+        var c = img.transform;
+        Label(c, "LOOK", 17, TextDim, new Vector2(-450f, 180f), new Vector2(160f, 26f), TextAnchor.MiddleLeft);
+        Btn(c, "Done", new Vector2(440f, 180f), new Vector2(84f, 34f), Panel3, () => SheetSet(lookSheet, false), 15, null, 10);
+
+        lookFx = App.I.cam != null ? App.I.cam.GetComponent<RenderFX>() : null;
+
+        lookExp = Slider(c, new Vector2(0f, 110f), new Vector2(760f, 34f), 0.1f, 4f, lookFx != null ? lookFx.exposure : 1f, v =>
+        { if (lookFx != null) { lookFx.exposure = v; lookFx.on = true; } });
+        Label(c, "Exposure", 18, Ink, new Vector2(-420f, 110f), new Vector2(200f, 26f), TextAnchor.MiddleLeft);
+
+        lookPunch = Slider(c, new Vector2(0f, 50f), new Vector2(760f, 34f), 0.5f, 2f, lookFx != null ? lookFx.punch : 1f, v =>
+        { if (lookFx != null) { lookFx.punch = v; lookFx.on = true; } });
+        Label(c, "Punch", 18, Ink, new Vector2(-420f, 50f), new Vector2(200f, 26f), TextAnchor.MiddleLeft);
+
+        lookSat = Slider(c, new Vector2(0f, -10f), new Vector2(760f, 34f), 0f, 2f, lookFx != null ? lookFx.saturation : 1f, v =>
+        { if (lookFx != null) { lookFx.saturation = v; lookFx.on = true; } });
+        Label(c, "Saturation", 18, Ink, new Vector2(-420f, -10f), new Vector2(200f, 26f), TextAnchor.MiddleLeft);
+
+        lookVig = Slider(c, new Vector2(0f, -70f), new Vector2(760f, 34f), 0f, 1f, lookFx != null ? lookFx.vignette : 0f, v =>
+        { if (lookFx != null) { lookFx.vignette = v; lookFx.on = true; } });
+        Label(c, "Vignette", 18, Ink, new Vector2(-420f, -70f), new Vector2(200f, 26f), TextAnchor.MiddleLeft);
+
+        lookSoft = Slider(c, new Vector2(0f, -130f), new Vector2(760f, 34f), 0.2f, 5f, 2f, v =>
+        {
+            var a = AreaLight.Current;
+            if (a == null) { Toast("Add an area light first"); return; }
+            a.SetSize(v, v * 0.6f);
+            Toast("Area light " + a.width.ToString("0.0") + " x " + a.height.ToString("0.0") + ", " + a.Parts + " emitters");
+        });
+        Label(c, "Area size", 18, Ink, new Vector2(-420f, -130f), new Vector2(200f, 26f), TextAnchor.MiddleLeft);
+
+        var shadowBtn = Btn(c, "Shadows: Soft", new Vector2(-330f, -180f), new Vector2(200f, 44f), Panel3, () =>
+        {
+            Look.softShadows = !Look.softShadows;
+            Look.Apply();
+            RefreshLook();
+            Toast(Look.softShadows ? "Soft shadows on" : "Hard shadows on");
+        }, 18, null, 11);
+        lookShadowLbl = shadowBtn.GetComponentInChildren<Text>();
+
+        Btn(c, "Add area light", new Vector2(-90f, -180f), new Vector2(210f, 44f), Blue, () =>
+        {
+            var sel = App.I.selected;
+            Vector3 p = sel != null ? sel.transform.position + Vector3.up * 3f : new Vector3(0f, 3.5f, 0f);
+            var a = AreaLight.Add(p, 0f);
+            Toast("Area light: " + a.Parts + " shadowed emitters over a " + a.width.ToString("0.0") + " x " + a.height.ToString("0.0") + " rectangle");
+        }, 18, null, 11);
+
+        Btn(c, "Grid 2x2", new Vector2(380f, -180f), new Vector2(140f, 44f), Panel3, () =>
+        {
+            var a = AreaLight.Current;
+            if (a == null) { Toast("Add an area light first"); return; }
+            a.grid = a.grid >= 3 ? 1 : a.grid + 1;
+            a.Build();
+            Toast("Area light grid " + a.grid + "x" + a.grid + ", " + a.Parts + " shadowed emitters");
+        }, 18, null, 11);
+
+        Btn(c, "Reset look", new Vector2(150f, -180f), new Vector2(190f, 44f), Panel3, () =>
+        {
+            if (lookFx != null) { lookFx.exposure = 1f; lookFx.punch = 1f; lookFx.saturation = 1f; lookFx.vignette = 0f; lookFx.on = true; }
+            lookExp.SetValueWithoutNotify(1f); lookPunch.SetValueWithoutNotify(1f);
+            lookSat.SetValueWithoutNotify(1f); lookVig.SetValueWithoutNotify(0f);
+            Toast("Look reset");
+        }, 18, null, 11);
+
+        lookSheet.SetActive(false);
+    }
+
+    public void ToggleLookSheet()
+    {
+        if (lookSheet == null) BuildLookSheet();
+        bool on = !lookSheet.activeSelf;
+        lookSheet.SetActive(on);
+        if (on) lookSheet.transform.SetAsLastSibling();
+        RefreshLook();
+    }
+
+    void RefreshLook()
+    {
+        if (lookShadowLbl != null) lookShadowLbl.text = Look.softShadows ? "Shadows: Soft" : "Shadows: Hard";
     }
 
     void ApplyCam()
