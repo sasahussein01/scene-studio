@@ -1295,7 +1295,19 @@ public partial class UI : MonoBehaviour
         Toast(msg);
     }
 
+    static bool exportingGlb;
+
+    // a second tap while the first write is still open used to throw a sharing violation from the
+    // exporter, so an export in flight is refused with a message instead
     async void ExportGlb()
+    {
+        if (exportingGlb) { Toast("An export is already running"); Debug.Log("EXPORT refused: one is already running"); return; }
+        exportingGlb = true;
+        try { await ExportGlbNow(); }
+        finally { exportingGlb = false; }
+    }
+
+    async System.Threading.Tasks.Task ExportGlbNow()
     {
         // a rigged model with the user's own keys goes through our own writer, because
         // glTFast's exporter does not write skins or animation
