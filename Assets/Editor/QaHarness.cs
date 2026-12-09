@@ -79,10 +79,10 @@ public static class QaHarness
         }
         Debug.Log("QA icons checked=" + iconNames.Length + " blank=" + blank);
 
-        string[] tools = { "Move", "Rotate", "Scale", "Material", "Smoothing", "Copy", "Hide", "Delete", "Group", "Segments", "Pivot", "Rigging", "Add", "Export" };
+        string[] tools = { "Move", "Rotate", "Scale", "Material", "Smoothing", "Copy", "Hide", "Delete", "Group", "Segments", "Pivot", "Rigging", "Animate", "Add", "Export" };
         // Export goes last: in this harness it has killed the run before, so everything else must
         // have reported before it can take the process down
-        tools = new[] { "Move", "Rotate", "Scale", "Material", "Smoothing", "Copy", "Hide", "Delete", "Group", "Segments", "Pivot", "Rigging", "Add", "Export" };
+        tools = new[] { "Move", "Rotate", "Scale", "Material", "Smoothing", "Copy", "Hide", "Delete", "Group", "Segments", "Pivot", "Rigging", "Animate", "Add", "Export" };
 
         App.I.Add("cube", Vector3.zero);
         Debug.Log("QA selection after Add: " + (App.I.selected != null ? App.I.selected.kind : "none"));
