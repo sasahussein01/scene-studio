@@ -1295,6 +1295,20 @@ public partial class UI : MonoBehaviour
     {
         // a rigged model with the user's own keys goes through our own writer, because
         // glTFast's exporter does not write skins or animation
+        // object keys first: a scene with its own animation leaves through the scene writer, which
+        // bakes the move so the easing survives the trip
+        if (ObjAnim.AnyKeys())
+        {
+            Toast("Exporting animated scene GLB...");
+            Io.Ensure();
+            string sp = Path.Combine(Io.ExportDir, Io.San(App.I.projectName) + "_scene.glb");
+            string sm;
+            try { sm = GlbWriter.ExportScene(App.I.nodes, ObjAnim.dur, ObjAnim.fps, sp); }
+            catch (System.Exception e) { sm = "Scene export failed: " + e.Message; }
+            Toast(sm);
+            Debug.Log("EXPORT " + sm.Replace("\n", " | "));
+            return;
+        }
         var rv = RigView.Current;
         if (rv != null && rv.keys.Count > 0)
         {
