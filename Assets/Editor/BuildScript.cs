@@ -154,8 +154,13 @@ public class BuildScript
         PlayerSettings.productName = "Scene Studio";
         PlayerSettings.companyName = "Mostafa";
         PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
-        PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.Mono2x);
-        PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARMv7;
+        // Mono in this Unity install ships armeabi-v7a only, so a 64-bit build has to go through
+        // IL2CPP. SS_ABI=arm64 tries that path; it was attempted twice on this 2 GB box and the OOM
+        // killer ended both runs during the IL2CPP compile, so Mono + ARMv7 stays the shipped build.
+        bool arm64 = System.Environment.GetEnvironmentVariable("SS_ABI") == "arm64";
+        PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, arm64 ? ScriptingImplementation.IL2CPP : ScriptingImplementation.Mono2x);
+        PlayerSettings.Android.targetArchitectures = arm64 ? (AndroidArchitecture.ARM64 | AndroidArchitecture.ARMv7) : AndroidArchitecture.ARMv7;
+        if (arm64) PlayerSettings.SetIl2CppCodeGeneration(NamedBuildTarget.Android, Il2CppCodeGeneration.OptimizeSize);
         PlayerSettings.Android.minSdkVersion = AndroidSdkVersions.AndroidApiLevel24;
         PlayerSettings.Android.forceInternetPermission = true;
         PlayerSettings.stripEngineCode = true;
