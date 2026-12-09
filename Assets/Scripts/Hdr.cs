@@ -34,39 +34,9 @@ public static class HdrFile
             var scan = new byte[w * 4];
             for (int y = 0; y < h; y++)
             {
-                if (p + 4 > data.Length) { err = "The file ended in the middle of the image"; return null; }
-                if (data[p] == 2 && data[p + 1] == 2 && (((data[p + 2] << 8) | data[p + 3]) == w))
-                {
-                    p += 4;
-                    int x = 0;
-                    while (x < w && p < data.Length)
-                    {
-                        int count = data[p++];
-                        if (count > 128)
-                        {
-                            count -= 128;
-                            if (p + 4 > data.Length) break;
-                            byte r = data[p++], g = data[p++], b = data[p++], e = data[p++];
-                            for (int i = 0; i < count && x < w; i++) { int o = x * 4; scan[o] = r; scan[o + 1] = g; scan[o + 2] = b; scan[o + 3] = e; x++; }
-                        }
-                        else
-                        {
-                            for (int i = 0; i < count && x < w; i++)
-                            {
-                                if (p + 4 > data.Length) break;
-                                int o = x * 4;
-                                scan[o] = data[p++]; scan[o + 1] = data[p++]; scan[o + 2] = data[p++]; scan[o + 3] = data[p++];
-                                x++;
-                            }
-                        }
-                    }
-                }
-                else
-                {
-                    if (p + w * 4 > data.Length) { err = "The file ended in the middle of a row"; return null; }
-                    Buffer.BlockCopy(data, p, scan, 0, w * 4);
-                    p += w * 4;
-                }
+                int used = DecodeRow(data, p, scan, w);
+                if (used <= 0) { err = "Row " + y + " of " + h + " could not be read (" + used + ")"; return null; }
+                p += used;
                 int row = (h - 1 - y) * w;   // Radiance stores rows top-down, Unity wants bottom-up
                 for (int x = 0; x < w; x++)
                 {
@@ -83,6 +53,71 @@ public static class HdrFile
             return tex;
         }
         catch (Exception e) { err = e.Message; return null; }
+    }
+
+    // One scanline of a Radiance file can be written three ways: the newer per-component RLE,
+    // the original (1,1,1,count) run form, or plain RGBE. Files mix them row by row.
+    static int DecodeRow(byte[] d, int p0, byte[] scan, int w)
+    {
+        int p = p0;
+        if (p + 4 <= d.Length && d[p] == 2 && d[p + 1] == 2 && (((d[p + 2] << 8) | d[p + 3]) == w))
+        {
+            p += 4;
+            for (int c = 0; c < 4; c++)
+            {
+                int x = 0;
+                while (x < w)
+                {
+                    if (p >= d.Length) return -1;
+                    int count = d[p++];
+                    if (count > 128)
+                    {
+                        count -= 128;
+                        if (p >= d.Length || count == 0 || x + count > w) return -1;
+                        byte v = d[p++];
+                        for (int i = 0; i < count; i++) scan[(x++) * 4 + c] = v;
+                    }
+                    else
+                    {
+                        if (count == 0 || x + count > w) return -1;
+                        for (int i = 0; i < count; i++)
+                        {
+                            if (p >= d.Length) return -1;
+                            scan[(x++) * 4 + c] = d[p++];
+                        }
+                    }
+                }
+            }
+            return p - p0;
+        }
+        // old form: read pixels until the row is full, expanding (1,1,1,n) repeats
+        int x2 = 0, last = -1, shift = 0;
+        while (x2 < w)
+        {
+            if (p + 4 > d.Length) return -1;
+            byte r = d[p], g = d[p + 1], b = d[p + 2], e = d[p + 3];
+            p += 4;
+            if (r == 1 && g == 1 && b == 1)
+            {
+                if (last < 0) return -1;
+                int count = e << shift;
+                shift += 8;
+                if (count <= 0 || x2 + count > w) return -1;
+                int src = last * 4;
+                for (int i = 0; i < count; i++)
+                {
+                    int dst = (x2++) * 4;
+                    scan[dst] = scan[src]; scan[dst + 1] = scan[src + 1]; scan[dst + 2] = scan[src + 2]; scan[dst + 3] = scan[src + 3];
+                }
+                continue;
+            }
+            int o2 = x2 * 4;
+            scan[o2] = r; scan[o2 + 1] = g; scan[o2 + 2] = b; scan[o2 + 3] = e;
+            last = x2;
+            x2++;
+            shift = 0;
+        }
+        return p - p0;
     }
 
     static string ReadLine(byte[] d, ref int p)
